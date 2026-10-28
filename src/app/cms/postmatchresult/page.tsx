@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import SubscriberStatsBadge from "@/components/SubscriberStatsBadge";
 import { useRouter } from "next/navigation";
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
+import ScorelinePicker from "@/components/ScorelinePicker";
 
 const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700"] });
 const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "600"] });
@@ -67,6 +68,12 @@ function formatDayMonth(dateStr?: string): string {
   }
   return dateStr;
 }
+
+const DEFAULT_SQUAD_NAMES = [
+  "Alon", "Victor", "Rico", "Kevin", "Pim S🥸", "Mitchell", "Mart", "Niek",
+  "Jordy", "Lennert", "Ka", "Sven", "Pim", "Bouwhuis", "Daan", "Sud",
+  "Frank", "Boudewijn", "Hans", "Tim", "Jochem", "Sami", "Flavio"
+];
 
 export default function PostMatchResultPage() {
   const router = useRouter();
@@ -136,6 +143,66 @@ export default function PostMatchResultPage() {
 
   // attendance add-field state
   const [newAttendanceName, setNewAttendanceName] = useState("");
+
+  // Registered squad players list & attendance editing state
+  const [knownPlayers, setKnownPlayers] = useState<string[]>(DEFAULT_SQUAD_NAMES);
+  const [newAttendeeName, setNewAttendeeName] = useState("");
+  const [attendeeError, setAttendeeError] = useState("");
+
+  // Fetch registered players from database to enrich autocomplete suggestions
+  useEffect(() => {
+    let isMounted = true;
+    fetch(`/api/main-players?_t=${Date.now()}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!isMounted || !Array.isArray(data)) return;
+        const fetched = data
+          .map((p: any) => (p.name || p.player_name || "").replace(/^#\d+\s*/, "").trim())
+          .filter(Boolean);
+        if (fetched.length > 0) {
+          setKnownPlayers((prev) => Array.from(new Set([...prev, ...fetched])));
+        }
+      })
+      .catch(() => {});
+    return () => { isMounted = false; };
+  }, []);
+
+  // Attendance handlers for new match result form
+  const handleAddAttendee = (nameToAdd?: string) => {
+    const target = (nameToAdd ?? newAttendeeName).trim();
+    if (!target) return;
+    if (lastMatch.attendance.some((a) => a.toLowerCase() === target.toLowerCase())) {
+      setAttendeeError(`"${target}" is already in attendance.`);
+      return;
+    }
+    setLastMatch((prev) => ({
+      ...prev,
+      attendance: [...prev.attendance, target],
+    }));
+    setNewAttendeeName("");
+    setAttendeeError("");
+  };
+
+  const handleRemoveAttendee = (nameToRemove: string) => {
+    setLastMatch((prev) => ({
+      ...prev,
+      attendance: prev.attendance.filter((a) => a !== nameToRemove),
+    }));
+    if (fcmierdaManOfTheMatch === nameToRemove) {
+      setFcmierdaManOfTheMatch("");
+    }
+  };
+
+  // Automatically derive match outcome from scoreline (win, draw, loss)
+  useEffect(() => {
+    if (goalsFCMierda > goalsOpponent) {
+      setGameResult("win");
+    } else if (goalsFCMierda === goalsOpponent) {
+      setGameResult("draw");
+    } else {
+      setGameResult("loss");
+    }
+  }, [goalsFCMierda, goalsOpponent]);
 
   // Fetch last match info from next-game DB
   useEffect(() => {
@@ -221,11 +288,15 @@ export default function PostMatchResultPage() {
     });
   }
   function addEditAttendance(name?: string) {
+    const target = (name ?? newAttendanceName).trim();
+    if (!target) return;
     setEditForm((prev) => {
       if (!prev) return prev;
       const arr = safeArray(prev.attendance);
-      return { ...prev, attendance: [...arr, name ?? ""] };
+      if (arr.some((a) => a.toLowerCase() === target.toLowerCase())) return prev;
+      return { ...prev, attendance: [...arr, target] };
     });
+    setNewAttendanceName("");
   }
   function removeEditAttendance(idx: number) {
     setEditForm((prev) => {
@@ -235,6 +306,26 @@ export default function PostMatchResultPage() {
     });
   }
 
+  // Filtered available known players (not yet marked present)
+  const availableForLastMatch = knownPlayers.filter(
+    (p) => !lastMatch.attendance.some((a) => a.toLowerCase() === p.toLowerCase())
+  );
+  const editAttendanceList = safeArray(editForm?.attendance);
+  const availableForEditMatch = knownPlayers.filter(
+    (p) => !editAttendanceList.some((a) => a.toLowerCase() === p.toLowerCase())
+  );
+
+  // Helper to extract opponent score from previous goal entry
+  const getPreviousOpponentScore = (list: { goalNumber?: string }[], currentIndex: number): number => {
+    for (let i = currentIndex - 1; i >= 0; i--) {
+      const m = (list[i]?.goalNumber || "").match(/^\d+\s*[-:]\s*(\d+)/);
+      if (m) {
+        return parseInt(m[1], 10);
+      }
+    }
+    return 0;
+  };
+
   // Handle dynamic goal scorer fields
   const handleGoalScorerChange = (
     idx: number,
@@ -243,6 +334,15 @@ export default function PostMatchResultPage() {
   ) => {
     const updated = [...goalScorers];
     updated[idx][field] = value;
+
+    // Auto-suggest scoreline based on goal index (idx + 1) when scorer is entered
+    if (field === "scorer" && value.trim() !== "" && !updated[idx].goalNumber) {
+      const prevOpp = getPreviousOpponentScore(updated, idx);
+      const isScoreKnown = goalsFCMierda > 0 || goalsOpponent > 0;
+      const safeOpp = isScoreKnown ? Math.min(prevOpp, goalsOpponent) : prevOpp;
+      updated[idx].goalNumber = `${idx + 1}-${safeOpp}`;
+    }
+
     setGoalScorers(updated);
 
     // Add new empty field if last is filled
@@ -259,12 +359,40 @@ export default function PostMatchResultPage() {
     setGoalScorers(goalScorers.filter((_, i) => i !== idx));
   };
 
+  // Synchronize goal scorers rows with goalsFCMierda (flow: eindstand first)
+  useEffect(() => {
+    if (goalsFCMierda > 0) {
+      setGoalScorers((prev) => {
+        if (prev.length < goalsFCMierda) {
+          const next = [...prev];
+          while (next.length < goalsFCMierda) {
+            next.push({ scorer: "", assist: "", goalNumber: "" });
+          }
+          return next;
+        } else if (prev.length > goalsFCMierda) {
+          // If trailing rows are completely empty, trim down to goalsFCMierda
+          const trimmed = [...prev];
+          while (
+            trimmed.length > goalsFCMierda &&
+            !trimmed[trimmed.length - 1].scorer.trim() &&
+            !trimmed[trimmed.length - 1].assist.trim()
+          ) {
+            trimmed.pop();
+          }
+          return trimmed;
+        }
+        return prev;
+      });
+    }
+  }, [goalsFCMierda]);
+
   // Handle form submit
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatus("Saving...");
 
-    const filteredGoalScorers = goalScorers.filter(g => g.scorer.trim() !== "");
+    // Only record goal scorers if FC Mierda scored at least 1 goal
+    const filteredGoalScorers = goalsFCMierda > 0 ? goalScorers.filter((g) => g.scorer.trim() !== "") : [];
 
     const now = new Date();
     const amsTime = new Date(now.toLocaleString("en-US", { timeZone: "Europe/Amsterdam" }));
@@ -367,7 +495,26 @@ export default function PostMatchResultPage() {
 
   // Handle edit form changes
   function handleEditChange(field: keyof MatchResult, value: unknown) {
-    setEditForm((prev) => prev ? { ...prev, [field]: value } : prev);
+    setEditForm((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, [field]: value };
+      if (field === "goals_fcmierda" || field === "goals_opponent" || field === "goalsFCMierda" || field === "goalsOpponent") {
+        const fc = Number(
+          field === "goals_fcmierda" || field === "goalsFCMierda"
+            ? value
+            : (updated.goals_fcmierda ?? updated.goalsFCMierda ?? 0)
+        );
+        const opp = Number(
+          field === "goals_opponent" || field === "goalsOpponent"
+            ? value
+            : (updated.goals_opponent ?? updated.goalsOpponent ?? 0)
+        );
+        const derived = fc > opp ? "win" : fc === opp ? "draw" : "loss";
+        updated.gameResult = derived;
+        updated.game_result = derived;
+      }
+      return updated;
+    });
   }
 
   // Handle edit goal scorers
@@ -376,6 +523,14 @@ export default function PostMatchResultPage() {
       if (!prev) return prev;
       const updated = [...(prev.goal_scorers || [])];
       updated[idx] = { ...updated[idx], [field]: value };
+      if (field === "scorer" && value.trim() !== "" && !updated[idx].goalNumber) {
+        const prevOpp = getPreviousOpponentScore(updated, idx);
+        const oppGoals = prev.goals_opponent ?? prev.goalsOpponent ?? 0;
+        const fcGoals = prev.goals_fcmierda ?? prev.goalsFCMierda ?? 0;
+        const isScoreKnown = fcGoals > 0 || oppGoals > 0;
+        const safeOpp = isScoreKnown ? Math.min(prevOpp, oppGoals) : prevOpp;
+        updated[idx].goalNumber = `${idx + 1}-${safeOpp}`;
+      }
       return { ...prev, goal_scorers: updated };
     });
   }
@@ -645,139 +800,155 @@ export default function PostMatchResultPage() {
             </div>
           </div>
 
-          {/* Attendance Preview Badges */}
-          <div className="mb-6 p-3.5 rounded-xl bg-gray-900/60 border border-gray-800/80 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-gray-300">
-                Squad Attendance ({lastMatch.attendance.length} players)
-              </span>
-              {lastMatch.supportCoach.length > 0 && (
-                <span className="text-cyan-400">
-                  + {lastMatch.supportCoach.length} Supporters/Coach
-                </span>
-              )}
-            </div>
-            {lastMatch.attendance.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
-                {lastMatch.attendance.map((name, idx) => (
-                  <span
-                    key={idx}
-                    className="px-2 py-0.5 rounded-md bg-black/60 border border-gray-800 text-[11px] text-gray-300 font-medium"
-                  >
-                    {name}
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-gray-500 italic">No attendance data recorded yet.</p>
-            )}
-          </div>
-
           {/* Main Submission Form */}
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Match Outcome Selector */}
-            <div>
-              <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">
-                Match Outcome
-              </label>
-              <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                <button
-                  type="button"
-                  onClick={() => setGameResult("win")}
-                  className={`py-3 px-4 rounded-xl font-bold text-xs sm:text-sm border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                    gameResult === "win"
-                      ? "bg-emerald-600 text-white border-emerald-500 shadow-lg shadow-emerald-600/30"
-                      : "bg-gray-900/80 text-emerald-400 border-gray-800 hover:border-emerald-800"
-                  }`}
-                >
-                  <span>🏆</span>
-                  <span>Win</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGameResult("draw")}
-                  className={`py-3 px-4 rounded-xl font-bold text-xs sm:text-sm border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                    gameResult === "draw"
-                      ? "bg-amber-600 text-white border-amber-500 shadow-lg shadow-amber-600/30"
-                      : "bg-gray-900/80 text-amber-400 border-gray-800 hover:border-amber-800"
-                  }`}
-                >
-                  <span>🤝</span>
-                  <span>Draw</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGameResult("loss")}
-                  className={`py-3 px-4 rounded-xl font-bold text-xs sm:text-sm border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                    gameResult === "loss"
-                      ? "bg-rose-600 text-white border-rose-500 shadow-lg shadow-rose-600/30"
-                      : "bg-gray-900/80 text-rose-400 border-gray-800 hover:border-rose-800"
-                  }`}
-                >
-                  <span>⚠️</span>
-                  <span>Loss</span>
-                </button>
-              </div>
-            </div>
 
-            {/* Scoreline Counter */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-gray-900/90 border border-gray-800 flex items-center justify-around gap-4">
-              {/* FC Mierda Goals */}
-              <div className="flex flex-col items-center">
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-2">
-                  FC Mierda
-                </span>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setGoalsFCMierda((prev) => Math.max(0, prev - 1))}
-                    className="w-8 h-8 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white font-bold text-lg flex items-center justify-center transition-all cursor-pointer"
-                  >
-                    -
-                  </button>
-                  <span className="text-3xl font-black font-mono w-12 text-center text-white">
-                    {goalsFCMierda}
+            {/* Scoreline Counter - Fully responsive grid with zero text-overlap on mobile */}
+            <div className="p-3 sm:p-5 rounded-2xl bg-gray-900/90 border border-gray-800 shadow-inner w-full">
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-4 w-full">
+                {/* FC Mierda Goals */}
+                <div className="flex flex-col items-center min-w-0">
+                  <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-emerald-400 mb-1.5 sm:mb-2 truncate max-w-full text-center">
+                    FC Mierda
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setGoalsFCMierda((prev) => prev + 1)}
-                    className="w-8 h-8 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white font-bold text-lg flex items-center justify-center transition-all cursor-pointer"
-                  >
-                    +
-                  </button>
+                  <div className="flex items-center justify-center gap-1 sm:gap-2.5 w-full">
+                    <button
+                      type="button"
+                      onClick={() => setGoalsFCMierda((prev) => Math.max(0, prev - 1))}
+                      className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-gray-800 hover:bg-gray-700 active:scale-95 border border-gray-700 text-white font-bold text-base sm:text-lg flex items-center justify-center transition-all cursor-pointer shrink-0"
+                      aria-label="Decrease FC Mierda score"
+                    >
+                      -
+                    </button>
+                    <span className="text-2xl sm:text-4xl font-black font-mono w-7 sm:w-12 text-center text-white shrink-0">
+                      {goalsFCMierda}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setGoalsFCMierda((prev) => prev + 1)}
+                      className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-gray-800 hover:bg-gray-700 active:scale-95 border border-gray-700 text-white font-bold text-base sm:text-lg flex items-center justify-center transition-all cursor-pointer shrink-0"
+                      aria-label="Increase FC Mierda score"
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <div className="text-2xl font-black text-gray-600 font-mono">:</div>
-
-              {/* Opponent Goals */}
-              <div className="flex flex-col items-center">
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-300 mb-2 truncate max-w-[120px] sm:max-w-[160px]">
-                  {lastMatch.opponent || "Opponent"}
-                </span>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setGoalsOpponent((prev) => Math.max(0, prev - 1))}
-                    className="w-8 h-8 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white font-bold text-lg flex items-center justify-center transition-all cursor-pointer"
-                  >
-                    -
-                  </button>
-                  <span className="text-3xl font-black font-mono w-12 text-center text-white">
-                    {goalsOpponent}
+                {/* Center Colon & Result Badge */}
+                <div className="flex flex-col items-center justify-center px-1 shrink-0">
+                  <span className="text-xl sm:text-3xl font-black text-gray-500 font-mono select-none">
+                    :
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setGoalsOpponent((prev) => prev + 1)}
-                    className="w-8 h-8 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white font-bold text-lg flex items-center justify-center transition-all cursor-pointer"
+                  <span
+                    className={`mt-1 text-[9px] sm:text-[10px] font-mono uppercase font-black px-1.5 py-0.5 rounded border ${
+                      gameResult === "win"
+                        ? "bg-emerald-950/80 text-emerald-300 border-emerald-500/50"
+                        : gameResult === "draw"
+                        ? "bg-amber-950/80 text-amber-300 border-amber-500/50"
+                        : "bg-rose-950/80 text-rose-300 border-rose-500/50"
+                    }`}
                   >
-                    +
-                  </button>
+                    {gameResult ? gameResult.toUpperCase() : "VS"}
+                  </span>
+                </div>
+
+                {/* Opponent Goals */}
+                <div className="flex flex-col items-center min-w-0">
+                  <span
+                    className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-gray-300 mb-1.5 sm:mb-2 truncate max-w-full text-center"
+                    title={lastMatch.opponent || "Opponent"}
+                  >
+                    {lastMatch.opponent || "Opponent"}
+                  </span>
+                  <div className="flex items-center justify-center gap-1 sm:gap-2.5 w-full">
+                    <button
+                      type="button"
+                      onClick={() => setGoalsOpponent((prev) => Math.max(0, prev - 1))}
+                      className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-gray-800 hover:bg-gray-700 active:scale-95 border border-gray-700 text-white font-bold text-base sm:text-lg flex items-center justify-center transition-all cursor-pointer shrink-0"
+                      aria-label="Decrease opponent score"
+                    >
+                      -
+                    </button>
+                    <span className="text-2xl sm:text-4xl font-black font-mono w-7 sm:w-12 text-center text-white shrink-0">
+                      {goalsOpponent}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setGoalsOpponent((prev) => prev + 1)}
+                      className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-gray-800 hover:bg-gray-700 active:scale-95 border border-gray-700 text-white font-bold text-base sm:text-lg flex items-center justify-center transition-all cursor-pointer shrink-0"
+                      aria-label="Increase opponent score"
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Man of the Match Selection */}
+            {/* Goal Scorers & Assists Table - Only shown if FC Mierda scored at least 1 goal */}
+            {goalsFCMierda > 0 && (
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider">
+                    ⚽ Goal Scorers & Assists ({goalsFCMierda} {goalsFCMierda === 1 ? "goal" : "goals"})
+                  </label>
+                  <span className="text-[11px] text-gray-400">Add scorers in chronological order</span>
+                </div>
+
+                <datalist id="attendees-list">
+                  {lastMatch.attendance.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+
+                <div className="space-y-2">
+                  {goalScorers.map((g, idx) => (
+                    <div
+                      key={idx}
+                      className="flex flex-col sm:flex-row gap-2 items-center p-2.5 rounded-xl bg-gray-900/90 border border-gray-800"
+                    >
+                      <input
+                        type="text"
+                        placeholder={`Goal #${idx + 1} Scorer (e.g. Rico)`}
+                        value={g.scorer}
+                        onChange={(e) => handleGoalScorerChange(idx, "scorer", e.target.value)}
+                        list="attendees-list"
+                        className="w-full sm:w-1/3 rounded-lg border border-gray-700 bg-black/60 px-3 py-2 text-xs sm:text-sm text-white focus:border-emerald-500 outline-none"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Assist by (optional)"
+                        value={g.assist}
+                        onChange={(e) => handleGoalScorerChange(idx, "assist", e.target.value)}
+                        list="attendees-list"
+                        className="w-full sm:w-1/3 rounded-lg border border-gray-700 bg-black/60 px-3 py-2 text-xs sm:text-sm text-white focus:border-emerald-500 outline-none"
+                      />
+                      <ScorelinePicker
+                        goalIndex={idx + 1}
+                        value={g.goalNumber}
+                        onChange={(val) => handleGoalScorerChange(idx, "goalNumber", val)}
+                        teamGoals={goalsFCMierda}
+                        opponentGoals={goalsOpponent}
+                        minOpponentGoals={getPreviousOpponentScore(goalScorers, idx)}
+                        className="w-full sm:w-1/3"
+                      />
+                      {goalScorers.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeGoalScorer(idx)}
+                          className="px-2.5 py-1.5 rounded-lg bg-rose-950/60 border border-rose-800/60 text-rose-300 hover:text-white text-xs font-bold transition-colors"
+                          title="Remove goal"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Man of the Match Selection (Below Goal Scorers & Assists) */}
             <div>
               <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1.5">
                 ⭐ FC Mierda Man of the Match
@@ -796,62 +967,89 @@ export default function PostMatchResultPage() {
               </select>
             </div>
 
-            {/* Goal Scorers & Assists Table */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider">
-                  ⚽ Goal Scorers & Assists
-                </label>
-                <span className="text-[11px] text-gray-400">Add scorers in chronological order</span>
+            {/* Squad Attendance Section */}
+            <div className="p-3.5 sm:p-4 rounded-xl bg-gray-900/60 border border-gray-800/80 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-gray-200">
+                    👥 Squad Attendance ({lastMatch.attendance.length} {lastMatch.attendance.length === 1 ? "player" : "players"})
+                  </span>
+                  {lastMatch.supportCoach.length > 0 && (
+                    <span className="text-cyan-400 text-[11px]">
+                      + {lastMatch.supportCoach.length} Supporters/Coach
+                    </span>
+                  )}
+                </div>
+                <span className="text-[11px] text-gray-400">
+                  Click ✕ to remove or add extra/reserve below
+                </span>
               </div>
 
-              <datalist id="attendees-list">
-                {lastMatch.attendance.map((name) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
-
-              <div className="space-y-2">
-                {goalScorers.map((g, idx) => (
-                  <div
-                    key={idx}
-                    className="flex flex-col sm:flex-row gap-2 items-center p-2.5 rounded-xl bg-gray-900/90 border border-gray-800"
-                  >
-                    <input
-                      type="text"
-                      placeholder="Goal Scorer (e.g. Rico)"
-                      value={g.scorer}
-                      onChange={(e) => handleGoalScorerChange(idx, "scorer", e.target.value)}
-                      list="attendees-list"
-                      className="w-full sm:w-1/3 rounded-lg border border-gray-700 bg-black/60 px-3 py-2 text-xs sm:text-sm text-white focus:border-emerald-500 outline-none"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Assist by (optional)"
-                      value={g.assist}
-                      onChange={(e) => handleGoalScorerChange(idx, "assist", e.target.value)}
-                      list="attendees-list"
-                      className="w-full sm:w-1/3 rounded-lg border border-gray-700 bg-black/60 px-3 py-2 text-xs sm:text-sm text-white focus:border-emerald-500 outline-none"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Scoreline (1-0, 2-0, 2-1)"
-                      value={g.goalNumber}
-                      onChange={(e) => handleGoalScorerChange(idx, "goalNumber", e.target.value)}
-                      className="w-full sm:w-1/3 rounded-lg border border-gray-700 bg-black/60 px-3 py-2 text-xs sm:text-sm text-white focus:border-emerald-500 outline-none"
-                    />
-                    {goalScorers.length > 1 && (
+              {lastMatch.attendance.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {lastMatch.attendance.map((name, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/70 border border-gray-800 text-xs text-gray-200 font-medium hover:border-gray-700 transition-colors"
+                    >
+                      <span>{name}</span>
                       <button
                         type="button"
-                        onClick={() => removeGoalScorer(idx)}
-                        className="px-2.5 py-1.5 rounded-lg bg-rose-950/60 border border-rose-800/60 text-rose-300 hover:text-white text-xs font-bold transition-colors"
-                        title="Remove goal"
+                        onClick={() => handleRemoveAttendee(name)}
+                        className="text-gray-500 hover:text-rose-400 hover:bg-rose-950/40 w-4 h-4 rounded flex items-center justify-center transition-colors cursor-pointer text-[11px]"
+                        title={`Remove ${name} from matchday squad`}
+                        aria-label={`Remove ${name}`}
                       >
                         ✕
                       </button>
-                    )}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-amber-400/90 italic bg-amber-950/20 p-2.5 rounded-lg border border-amber-900/40">
+                  No players in attendance yet. Add players or reserves below.
+                </p>
+              )}
+
+              {/* Add Extra / Reserve Player */}
+              <div className="pt-1 space-y-1.5">
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type="text"
+                      placeholder="Add extra player or reserve (e.g. Mike (Sub))..."
+                      value={newAttendeeName}
+                      onChange={(e) => {
+                        setNewAttendeeName(e.target.value);
+                        if (attendeeError) setAttendeeError("");
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddAttendee();
+                        }
+                      }}
+                      list="main-squad-datalist"
+                      className="w-full rounded-lg border border-gray-700 bg-black/60 px-3 py-2 text-xs sm:text-sm text-white placeholder-gray-500 focus:border-emerald-500 outline-none"
+                    />
+                    <datalist id="main-squad-datalist">
+                      {availableForLastMatch.map((p) => (
+                        <option key={p} value={p} />
+                      ))}
+                    </datalist>
                   </div>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => handleAddAttendee()}
+                    className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-xs font-bold text-white transition-all cursor-pointer shrink-0 flex items-center gap-1"
+                  >
+                    <span>+</span>
+                    <span>Add</span>
+                  </button>
+                </div>
+                {attendeeError && (
+                  <p className="text-[11px] text-rose-400 font-medium pl-0.5">{attendeeError}</p>
+                )}
               </div>
             </div>
 
@@ -1118,6 +1316,27 @@ export default function PostMatchResultPage() {
                         )}
                       </div>
 
+                      {/* Squad Attendance in Inspector */}
+                      <div>
+                        <span className="text-gray-400 block font-semibold mb-1 text-xs">
+                          Squad Attendance ({safeArray(selectedResult.attendance).length} players)
+                        </span>
+                        {safeArray(selectedResult.attendance).length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {safeArray(selectedResult.attendance).map((name: string, idx: number) => (
+                              <span
+                                key={idx}
+                                className="px-2 py-0.5 rounded-md bg-black/60 border border-gray-800 text-[11px] text-gray-300 font-medium"
+                              >
+                                {name}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-gray-500 italic text-xs">No attendance data recorded.</span>
+                        )}
+                      </div>
+
                       {/* Match Summary */}
                       {(selectedResult.match_summary || selectedResult.matchSummary) && (
                         <div>
@@ -1248,7 +1467,62 @@ export default function PostMatchResultPage() {
                         </div>
                       </div>
 
-                      {/* Man of the Match */}
+                      {/* Goal Scorers Editor - Only shown if FC Mierda scored at least 1 goal */}
+                      {(editForm?.goals_fcmierda ?? editForm?.goalsFCMierda ?? 0) > 0 && (
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-300 mb-1">
+                            ⚽ Goal Scorers & Assists ({editForm?.goals_fcmierda ?? editForm?.goalsFCMierda} goals)
+                          </label>
+                          <datalist id="edit-attendees-list">
+                            {safeArray(editForm?.attendance).map((name: string) => (
+                              <option key={name} value={name} />
+                            ))}
+                          </datalist>
+                          <div className="space-y-1.5">
+                            {(editForm?.goal_scorers || [{ scorer: "", assist: "", goalNumber: "" }]).map((g, idx) => (
+                              <div key={idx} className="flex gap-2 items-center">
+                                <input
+                                  type="text"
+                                  placeholder="Scorer"
+                                  value={g.scorer}
+                                  onChange={(e) => handleEditGoalScorerChange(idx, "scorer", e.target.value)}
+                                  list="edit-attendees-list"
+                                  className="w-1/3 rounded-lg border border-gray-700 bg-black/60 px-2.5 py-1.5 text-xs text-white focus:border-emerald-500 outline-none"
+                                />
+                                <input
+                                  type="text"
+                                  placeholder="Assist"
+                                  value={g.assist}
+                                  onChange={(e) => handleEditGoalScorerChange(idx, "assist", e.target.value)}
+                                  list="edit-attendees-list"
+                                  className="w-1/3 rounded-lg border border-gray-700 bg-black/60 px-2.5 py-1.5 text-xs text-white focus:border-emerald-500 outline-none"
+                                />
+                                <ScorelinePicker
+                                  goalIndex={idx + 1}
+                                  value={g.goalNumber}
+                                  onChange={(val) => handleEditGoalScorerChange(idx, "goalNumber", val)}
+                                  teamGoals={editForm?.goals_fcmierda ?? editForm?.goalsFCMierda ?? 0}
+                                  opponentGoals={editForm?.goals_opponent ?? editForm?.goalsOpponent ?? 0}
+                                  minOpponentGoals={getPreviousOpponentScore(editForm?.goal_scorers || [], idx)}
+                                  className="w-1/3"
+                                  compact
+                                />
+                                {(editForm?.goal_scorers?.length ?? 0) > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => removeEditGoalScorer(idx)}
+                                    className="px-2 py-1 rounded bg-rose-950/60 border border-rose-800 text-rose-300 hover:text-white text-xs font-bold"
+                                  >
+                                    ✕
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Man of the Match (Below Goal Scorers & Assists) */}
                       <div>
                         <label className="block text-xs font-semibold text-gray-300 mb-1">⭐ Man of the Match</label>
                         <select
@@ -1265,51 +1539,71 @@ export default function PostMatchResultPage() {
                         </select>
                       </div>
 
-                      {/* Goal Scorers Editor */}
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-300 mb-1">Goal Scorers</label>
-                        <datalist id="edit-attendees-list">
-                          {safeArray(editForm?.attendance).map((name: string) => (
-                            <option key={name} value={name} />
-                          ))}
-                        </datalist>
-                        <div className="space-y-1.5">
-                          {(editForm?.goal_scorers || [{ scorer: "", assist: "", goalNumber: "" }]).map((g, idx) => (
-                            <div key={idx} className="flex gap-2 items-center">
-                              <input
-                                type="text"
-                                placeholder="Scorer"
-                                value={g.scorer}
-                                onChange={(e) => handleEditGoalScorerChange(idx, "scorer", e.target.value)}
-                                list="edit-attendees-list"
-                                className="w-1/3 rounded-lg border border-gray-700 bg-black/60 px-2.5 py-1.5 text-xs text-white focus:border-emerald-500 outline-none"
-                              />
-                              <input
-                                type="text"
-                                placeholder="Assist"
-                                value={g.assist}
-                                onChange={(e) => handleEditGoalScorerChange(idx, "assist", e.target.value)}
-                                list="edit-attendees-list"
-                                className="w-1/3 rounded-lg border border-gray-700 bg-black/60 px-2.5 py-1.5 text-xs text-white focus:border-emerald-500 outline-none"
-                              />
-                              <input
-                                type="text"
-                                placeholder="Goal #"
-                                value={g.goalNumber}
-                                onChange={(e) => handleEditGoalScorerChange(idx, "goalNumber", e.target.value)}
-                                className="w-1/3 rounded-lg border border-gray-700 bg-black/60 px-2.5 py-1.5 text-xs text-white focus:border-emerald-500 outline-none"
-                              />
-                              {(editForm?.goal_scorers?.length ?? 0) > 1 && (
+                      {/* Squad Attendance Editor */}
+                      <div className="p-3 sm:p-3.5 rounded-xl bg-black/50 border border-gray-800 space-y-2.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <label className="font-semibold text-gray-300">
+                            👥 Squad Attendance ({safeArray(editForm?.attendance).length} players)
+                          </label>
+                          <span className="text-[10px] text-gray-400">Add reserve or remove players</span>
+                        </div>
+
+                        {safeArray(editForm?.attendance).length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {safeArray(editForm?.attendance).map((name: string, idx: number) => (
+                              <span
+                                key={idx}
+                                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-gray-900 border border-gray-800 text-xs text-gray-200"
+                              >
+                                <span>{name}</span>
                                 <button
                                   type="button"
-                                  onClick={() => removeEditGoalScorer(idx)}
-                                  className="px-2 py-1 rounded bg-rose-950/60 border border-rose-800 text-rose-300 hover:text-white text-xs font-bold"
+                                  onClick={() => removeEditAttendance(idx)}
+                                  className="text-gray-500 hover:text-rose-400 hover:bg-rose-950/40 w-3.5 h-3.5 rounded flex items-center justify-center font-bold text-[10px] transition-colors cursor-pointer"
+                                  title={`Remove ${name}`}
                                 >
                                   ✕
                                 </button>
-                              )}
-                            </div>
-                          ))}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-gray-500 italic">No attendance data recorded.</p>
+                        )}
+
+                        <div className="flex gap-2 pt-0.5">
+                          <input
+                            type="text"
+                            placeholder="Add player or reserve..."
+                            value={newAttendanceName}
+                            onChange={(e) => setNewAttendanceName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                if (newAttendanceName.trim()) {
+                                  addEditAttendance(newAttendanceName.trim());
+                                }
+                              }
+                            }}
+                            list="edit-squad-datalist"
+                            className="flex-1 rounded-lg border border-gray-700 bg-black/60 px-2.5 py-1.5 text-xs text-white placeholder-gray-500 focus:border-emerald-500 outline-none"
+                          />
+                          <datalist id="edit-squad-datalist">
+                            {availableForEditMatch.map((p) => (
+                              <option key={p} value={p} />
+                            ))}
+                          </datalist>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (newAttendanceName.trim()) {
+                                addEditAttendance(newAttendanceName.trim());
+                              }
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition-all cursor-pointer"
+                          >
+                            + Add
+                          </button>
                         </div>
                       </div>
 

@@ -7,6 +7,7 @@ import SubscriberStatsBadge from "@/components/SubscriberStatsBadge";
 import { useRouter } from "next/navigation";
 
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
+import KickoffTimePicker from "@/components/KickoffTimePicker";
 
 const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700"] });
 const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "600"] });
@@ -98,15 +99,23 @@ export default function NextGameDetailsPage() {
           setDbError(true);
         }
         setCurrentAttendance(data.attendance || {});
+        const opp = data.opponent || "";
+        const isTbd =
+          !opp ||
+          opp === "To be announced soon" ||
+          opp === "TBD" ||
+          opp === "TBA" ||
+          opp === "-";
+
         setForm({
           date: data.date || "",
           kickoff: data.kickoff || "",
-          opponent: data.opponent === "To be announced soon" ? "" : (data.opponent || ""),
+          opponent: isTbd ? "" : opp,
           location: data.location || "Alexandria 66 Rotterdam",
           competition: data.competition || "",
           note: data.note || "",
         });
-        setToBeAnnounced(data.opponent === "To be announced soon");
+        setToBeAnnounced(isTbd);
       })
       .catch((e) => {
         console.warn("Failed to fetch next game:", e);
@@ -155,6 +164,14 @@ export default function NextGameDetailsPage() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!form.kickoff) {
+      setStatus("⚠️ Please select a kick-off time.");
+      return;
+    }
+    if (!toBeAnnounced && !form.opponent.trim()) {
+      setStatus("⚠️ Please select an opponent or enable 'Opponent Unknown (TBD)'.");
+      return;
+    }
     setStatus("Saving...");
 
     // Timestamp in Europe/Amsterdam
@@ -187,7 +204,9 @@ export default function NextGameDetailsPage() {
       if (notifyUsers) {
         setStatus("Saved match! Sending notifications to subscribers...");
         const formattedDayMonth = formatDayMonth(form.date);
-        const autoTitle = `Next match update - against ${finalOpponent}`;
+        const autoTitle = toBeAnnounced
+          ? "Next match update - Opponent Pending (TBD)"
+          : `Next match update - against ${finalOpponent}`;
         const schedulePrefix = `${formattedDayMonth ? formattedDayMonth : "Match schedule"}${form.kickoff ? ` at ${form.kickoff}` : ""}.`;
         const defaultSuffix = "Check out the latest match details and player availability!";
         const fullNotificationBody = customNotificationText.trim()
@@ -308,85 +327,147 @@ export default function NextGameDetailsPage() {
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-5 text-left">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1.5">
-                  Date
-                </label>
+            {/* Match Date */}
+            <div>
+              <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1.5">
+                Match Date <span className="text-emerald-400">*</span>
+              </label>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <input
                   type="date"
                   name="date"
                   value={form.date}
                   onChange={handleChange}
-                  className="w-full rounded-xl border border-gray-700 bg-black/60 px-4 py-2.5 text-sm text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 outline-none transition-all"
+                  className="w-full sm:w-auto flex-1 rounded-xl border border-gray-700 bg-black/60 px-4 py-2.5 text-sm text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 outline-none transition-all"
                   required
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1.5">
-                  Kick-off Time
-                </label>
-                <select
-                  name="kickoff"
-                  value={form.kickoff}
-                  onChange={handleChange}
-                  className="w-full rounded-xl border border-gray-700 bg-black/60 px-4 py-2.5 text-sm text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 outline-none transition-all cursor-pointer"
-                  required
-                >
-                  <option value="">Select kickoff time</option>
-                  <option value="18:30">18:30</option>
-                  <option value="19:30">19:30</option>
-                  <option value="20:30">20:30</option>
-                  <option value="21:30">21:30</option>
-                </select>
+                {form.date && (
+                  <div className="px-3.5 py-2.5 rounded-xl bg-emerald-950/40 border border-emerald-800/40 text-xs sm:text-sm text-emerald-300 font-semibold flex items-center gap-2 whitespace-nowrap">
+                    <span>🗓️</span>
+                    <span>{formatDayMonth(form.date)}</span>
+                  </div>
+                )}
               </div>
             </div>
 
+            {/* Kick-off Time Picker */}
             <div>
-              <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1.5">
-                Opponent
-              </label>
-              <select
-                name="opponent"
-                value={form.opponent}
-                onChange={handleChange}
-                className="w-full rounded-xl border border-gray-700 bg-black/60 px-4 py-2.5 text-sm text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 outline-none transition-all cursor-pointer"
-                required={!toBeAnnounced}
-                disabled={!latestCompetition || toBeAnnounced}
-              >
-                <option value="">
-                  {toBeAnnounced
-                    ? "To be announced soon"
-                    : latestCompetition
-                    ? "Select opponent"
-                    : "Competition unavailable"}
-                </option>
-                {currentOpponentsUnique.map((name, idx) => (
-                  <option key={`${name}-${idx}`} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+              <KickoffTimePicker
+                value={form.kickoff}
+                onChange={(val) => setForm((prev) => ({ ...prev, kickoff: val }))}
+                required
+              />
             </div>
 
-            {/* Unknown opponent checkbox */}
-            <div className="p-3.5 bg-gray-900/60 border border-gray-800 rounded-xl flex items-start gap-3">
-              <input
-                type="checkbox"
-                id="toBeAnnounced"
-                checked={toBeAnnounced}
-                onChange={(e) => setToBeAnnounced(e.target.checked)}
-                className="mt-0.5 w-4 h-4 text-emerald-600 bg-black border-gray-700 rounded focus:ring-emerald-500 cursor-pointer accent-emerald-500"
-              />
-              <div>
-                <label htmlFor="toBeAnnounced" className="text-xs sm:text-sm font-semibold text-gray-200 cursor-pointer select-none">
-                  Opponent is not yet scheduled / To Be Announced
-                </label>
-                <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5">
-                  Check this box if the next matchup is pending official league schedule announcements.
-                </p>
+            {/* Opponent Selection & Status Flow */}
+            <div className="rounded-2xl border border-gray-800 bg-gray-950/70 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800/80 pb-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-200 uppercase tracking-wider">
+                    Opponent Status <span className="text-emerald-400">*</span>
+                  </label>
+                  <p className="text-[11px] text-gray-400">
+                    Is the opponent confirmed or pending official announcement?
+                  </p>
+                </div>
+                <div className="text-xs font-mono font-bold">
+                  {toBeAnnounced ? (
+                    <span className="px-2.5 py-1 rounded-full bg-amber-950/80 border border-amber-500/50 text-amber-300">
+                      ⏳ Pending (TBD)
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/50 text-emerald-300">
+                      ⚽ {form.opponent || "Not Selected"}
+                    </span>
+                  )}
+                </div>
               </div>
+
+              {/* 2 Clear Options: Known vs Unknown */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setToBeAnnounced(false)}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-3 ${
+                    !toBeAnnounced
+                      ? "bg-emerald-950/50 border-emerald-500 text-white shadow-md ring-1 ring-emerald-500/50"
+                      : "bg-gray-900/60 border-gray-800 text-gray-400 hover:text-gray-200 hover:border-gray-700"
+                  }`}
+                >
+                  <span className="text-2xl shrink-0">⚽</span>
+                  <div className="flex-1 min-w-0">
+                    <div className={`text-xs sm:text-sm font-bold ${!toBeAnnounced ? "text-emerald-300" : "text-gray-300"}`}>
+                      Known Opponent
+                    </div>
+                    <div className="text-[11px] text-gray-400 mt-0.5">
+                      Select confirmed team from competition
+                    </div>
+                  </div>
+                  {!toBeAnnounced && <span className="text-emerald-400 text-xs font-black">✓</span>}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setToBeAnnounced(true)}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-3 ${
+                    toBeAnnounced
+                      ? "bg-amber-950/50 border-amber-500 text-white shadow-md ring-1 ring-amber-500/50"
+                      : "bg-gray-900/60 border-gray-800 text-gray-400 hover:text-gray-200 hover:border-gray-700"
+                  }`}
+                >
+                  <span className="text-2xl shrink-0">⏳</span>
+                  <div className="flex-1 min-w-0">
+                    <div className={`text-xs sm:text-sm font-bold ${toBeAnnounced ? "text-amber-300" : "text-gray-300"}`}>
+                      Opponent Unknown (TBD)
+                    </div>
+                    <div className="text-[11px] text-gray-400 mt-0.5">
+                      Pending official schedule release
+                    </div>
+                  </div>
+                  {toBeAnnounced && <span className="text-amber-400 text-xs font-black">✓</span>}
+                </button>
+              </div>
+
+              {/* Dynamic View based on choice */}
+              {!toBeAnnounced ? (
+                <div className="space-y-1.5 pt-1">
+                  <label htmlFor="opponent" className="block text-xs font-semibold text-gray-300">
+                    Select Opponent Team <span className="text-emerald-400">*</span>
+                  </label>
+                  <select
+                    id="opponent"
+                    name="opponent"
+                    value={form.opponent}
+                    onChange={handleChange}
+                    className="w-full rounded-xl border border-gray-700 bg-black/80 px-4 py-2.5 text-sm text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 outline-none transition-all cursor-pointer"
+                    required={!toBeAnnounced}
+                  >
+                    <option value="">
+                      {latestCompetition ? "Select opponent from list" : "Competition unavailable"}
+                    </option>
+                    {currentOpponentsUnique.map((name, idx) => (
+                      <option key={`${name}-${idx}`} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  {currentOpponentsUnique.length === 0 && (
+                    <p className="text-[11px] text-amber-400 pt-1">
+                      ⚠️ No opponents registered for this competition yet. You can add them in the Competitions CMS.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="p-3.5 bg-amber-950/30 border border-amber-500/40 rounded-xl space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                    <span>Opponent marked as &quot;To be announced soon&quot;</span>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-gray-300 leading-relaxed">
+                    The Fixtures page will automatically display a high-visibility <strong>TBD</strong> badge and an alert notice for visitors. Your match date and kickoff time will stay fully visible.
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Location */}

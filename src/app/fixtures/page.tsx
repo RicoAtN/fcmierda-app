@@ -7,6 +7,7 @@ import { sql } from "@/lib/db";
 import TeamForm from "@/components/TeamForm";
 import Sponsors from "@/components/Sponsors";
 import SubscribeNotificationsButton from "@/components/SubscribeNotificationsButton";
+import OpponentNotificationPrompt from "@/components/OpponentNotificationPrompt";
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
 import type { Metadata } from "next";
 
@@ -395,9 +396,19 @@ export default async function FixturesPage() {
     note: nextGame.note || "-",
   };
 
+  const isOpponentTBD =
+    !safeGame.opponent ||
+    safeGame.opponent === "-" ||
+    safeGame.opponent.toLowerCase() === "to be announced soon" ||
+    safeGame.opponent.toLowerCase() === "tbd" ||
+    safeGame.opponent.toLowerCase() === "tba" ||
+    safeGame.opponent.toLowerCase() === "unknown";
+
   const [competitionInfo, historicMatches] = await Promise.all([
     getCompetitionDetails(safeGame.competition),
-    getHistoricMatchesAgainstOpponent(safeGame.opponent),
+    isOpponentTBD
+      ? Promise.resolve([])
+      : getHistoricMatchesAgainstOpponent(safeGame.opponent),
   ]);
   const leagueLink = competitionInfo?.league_link;
 
@@ -524,85 +535,116 @@ export default async function FixturesPage() {
                   </strong>
                 </div>
 
-                {/* Historic Match Results Against Opponent (Matching TeamForm.tsx design) */}
+                {/* Historic Match Results or Pending Status */}
                 <div className="flex flex-col items-center justify-center mt-2 sm:mt-3 pt-1.5 sm:pt-2.5 border-t border-gray-800/80 w-full max-w-[195px] sm:max-w-[280px] md:max-w-[320px]">
-                  {/* Header Pill with Color-Coded Overall Record (Green Win, Orange Draw, Red Loss) */}
-                  <div
-                    title={`Overall record vs ${safeGame.opponent}: ${overallH2hStats.w} wins, ${overallH2hStats.d} draws, ${overallH2hStats.l} losses in ${historicMatches.length} total matches`}
-                    className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-gray-950/95 border border-gray-800 text-[10px] sm:text-xs mb-1.5 shadow-sm"
-                  >
-                    <span className="text-gray-400 font-bold uppercase tracking-wider text-[9px] sm:text-[10px]">
-                      ⚔️ H2H:
-                    </span>
-                    {historicMatches.length > 0 ? (
-                      <span className="inline-flex items-center gap-1.5 font-mono font-bold text-[11px] sm:text-xs">
-                        <span className="text-emerald-400 font-black">{overallH2hStats.w}W</span>
-                        <span className="text-gray-600 font-light">•</span>
-                        <span className="text-amber-400 font-black">{overallH2hStats.d}D</span>
-                        <span className="text-gray-600 font-light">•</span>
-                        <span className="text-rose-400 font-black">{overallH2hStats.l}L</span>
-                      </span>
-                    ) : (
-                      <span className="font-normal text-[10px] text-gray-500 lowercase">0 matches</span>
-                    )}
-                  </div>
-
-                  {/* Form Tiles Row (Single horizontal row with score) */}
-                  {last5HistoricMatches.length > 0 ? (
-                    <div className="w-full flex flex-col items-center">
-                      <div className="flex items-center justify-center gap-1.5 sm:gap-2 my-0.5 flex-nowrap w-full">
-                        {last5HistoricMatches.map((m, i) => {
-                          const { outcome, gf, ga } = getMatchOutcome(m);
-                          const isLatest = i === 0;
-                          return (
-                            <Link
-                              key={m.id}
-                              href={`/results#match-${m.id}`}
-                              title={`${isLatest ? "Most Recent - " : ""}${m.date ? `${m.date}: ` : ""}${outcome === "W" ? "Win" : outcome === "D" ? "Draw" : "Loss"} (${gf}-${ga}) vs ${m.opponent} (Click to view recap)`}
-                              className={`group/h2h flex flex-col items-center justify-center rounded-xl border shadow-sm ${colorFor(
-                                outcome
-                              )} font-extrabold transition-all duration-200 hover:scale-105 active:scale-95 ${
-                                isLatest ? "ring-2 ring-emerald-400/60" : ""
-                              } w-[33px] sm:w-10 md:w-11 h-[36px] sm:h-11 md:h-12 shrink-0 cursor-pointer`}
-                            >
-                              <span className="text-xs sm:text-sm md:text-base leading-none">
-                                {outcome}
-                              </span>
-                              <span className="text-[7.5px] sm:text-[9.5px] md:text-[10px] font-mono font-bold tracking-tight leading-none mt-1 opacity-90 group-hover/h2h:opacity-100">
-                                {gf}-{ga}
-                              </span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-
-                      {/* Direction Legend (Identical to TeamForm) */}
-                      {last5HistoricMatches.length > 1 && (
-                        <div className="flex justify-between w-full px-1 text-[9px] sm:text-[10px] text-gray-400 font-semibold mt-1">
-                          <span>← Most Recent</span>
-                          <span>Older →</span>
-                        </div>
-                      )}
+                  {isOpponentTBD ? (
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gray-900/80 border border-gray-800 text-[10px] text-gray-400">
+                      <span>Fixture draw pending</span>
                     </div>
                   ) : (
-                    <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gray-900/60 border border-gray-800 text-[10px] text-gray-400">
-                      <span>First meeting</span>
-                    </div>
+                    <>
+                      {/* Header Pill with Color-Coded Overall Record (Green Win, Orange Draw, Red Loss) */}
+                      <div
+                        title={`Overall record vs ${safeGame.opponent}: ${overallH2hStats.w} wins, ${overallH2hStats.d} draws, ${overallH2hStats.l} losses in ${historicMatches.length} total matches`}
+                        className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-gray-950/95 border border-gray-800 text-[10px] sm:text-xs mb-1.5 shadow-sm"
+                      >
+                        <span className="text-gray-400 font-bold uppercase tracking-wider text-[9px] sm:text-[10px]">
+                          ⚔️ H2H:
+                        </span>
+                        {historicMatches.length > 0 ? (
+                          <span className="inline-flex items-center gap-1.5 font-mono font-bold text-[11px] sm:text-xs">
+                            <span className="text-emerald-400 font-black">{overallH2hStats.w}W</span>
+                            <span className="text-gray-600 font-light">•</span>
+                            <span className="text-amber-400 font-black">{overallH2hStats.d}D</span>
+                            <span className="text-gray-600 font-light">•</span>
+                            <span className="text-rose-400 font-black">{overallH2hStats.l}L</span>
+                          </span>
+                        ) : (
+                          <span className="font-normal text-[10px] text-gray-500 lowercase">0 matches</span>
+                        )}
+                      </div>
+
+                      {/* Form Tiles Row (Single horizontal row with score) */}
+                      {last5HistoricMatches.length > 0 ? (
+                        <div className="w-full flex flex-col items-center">
+                          <div className="flex items-center justify-center gap-1.5 sm:gap-2 my-0.5 flex-nowrap w-full">
+                            {last5HistoricMatches.map((m, i) => {
+                              const { outcome, gf, ga } = getMatchOutcome(m);
+                              const isLatest = i === 0;
+                              return (
+                                <Link
+                                  key={m.id}
+                                  href={`/results#match-${m.id}`}
+                                  title={`${isLatest ? "Most Recent - " : ""}${m.date ? `${m.date}: ` : ""}${outcome === "W" ? "Win" : outcome === "D" ? "Draw" : "Loss"} (${gf}-${ga}) vs ${m.opponent} (Click to view recap)`}
+                                  className={`group/h2h flex flex-col items-center justify-center rounded-xl border shadow-sm ${colorFor(
+                                    outcome
+                                  )} font-extrabold transition-all duration-200 hover:scale-105 active:scale-95 ${
+                                    isLatest ? "ring-2 ring-emerald-400/60" : ""
+                                  } w-[33px] sm:w-10 md:w-11 h-[36px] sm:h-11 md:h-12 shrink-0 cursor-pointer`}
+                                >
+                                  <span className="text-xs sm:text-sm md:text-base leading-none">
+                                    {outcome}
+                                  </span>
+                                  <span className="text-[7.5px] sm:text-[9.5px] md:text-[10px] font-mono font-bold tracking-tight leading-none mt-1 opacity-90 group-hover/h2h:opacity-100">
+                                    {gf}-{ga}
+                                  </span>
+                                </Link>
+                              );
+                            })}
+                          </div>
+
+                          {/* Direction Legend (Identical to TeamForm) */}
+                          {last5HistoricMatches.length > 1 && (
+                            <div className="flex justify-between w-full px-1 text-[9px] sm:text-[10px] text-gray-400 font-semibold mt-1">
+                              <span>← Most Recent</span>
+                              <span>Older →</span>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gray-900/60 border border-gray-800 text-[10px] text-gray-400">
+                          <span>First meeting</span>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
 
               {/* Right Side: Opponent */}
               <div className="flex flex-col items-center text-center w-[72px] sm:w-[110px] md:w-[130px] shrink-0 min-w-0">
-                <div className="w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20 mb-1 rounded-full bg-gradient-to-br from-gray-800 to-gray-950 border-2 border-gray-700 shadow-xl flex items-center justify-center text-lg sm:text-2xl md:text-3xl drop-shadow-md shrink-0">
-                  ⚽
-                </div>
-                <h3 className={`text-[11px] sm:text-sm md:text-base font-black text-white tracking-tight break-words line-clamp-2 max-w-full font-mono ${robotoSlab.className}`}>
-                  {safeGame.opponent}
-                </h3>
+                {isOpponentTBD ? (
+                  <>
+                    <div className="w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20 mb-1 rounded-2xl bg-gradient-to-br from-amber-950/70 via-gray-900 to-black border-2 border-dashed border-amber-500/80 shadow-[0_0_25px_rgba(245,158,11,0.25)] flex items-center justify-center text-xl sm:text-3xl md:text-4xl shrink-0 group">
+                      <span className="animate-pulse">⏳</span>
+                    </div>
+                    <h3 className={`text-[11px] sm:text-sm md:text-base font-black text-amber-300 tracking-tight font-mono ${robotoSlab.className}`}>
+                      TBD
+                    </h3>
+                    <span className="mt-0.5 inline-block text-[8px] sm:text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 whitespace-nowrap">
+                      To Be Announced
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20 mb-1 rounded-full bg-gradient-to-br from-gray-800 to-gray-950 border-2 border-gray-700 shadow-xl flex items-center justify-center text-lg sm:text-2xl md:text-3xl drop-shadow-md shrink-0">
+                      ⚽
+                    </div>
+                    <h3 className={`text-[11px] sm:text-sm md:text-base font-black text-white tracking-tight break-words line-clamp-2 max-w-full font-mono ${robotoSlab.className}`}>
+                      {safeGame.opponent}
+                    </h3>
+                  </>
+                )}
               </div>
 
             </div>
+
+            {/* Notification alert directly inside tile when opponent is TBD */}
+            {isOpponentTBD && (
+              <div className="pt-1 w-full">
+                <OpponentNotificationPrompt />
+              </div>
+            )}
 
             {/* 3. Bottom Footer: Location, Competition & Note */}
             <div className="flex flex-col items-center justify-center gap-1.5 sm:gap-2 pt-2 border-t border-gray-800/80 w-full">

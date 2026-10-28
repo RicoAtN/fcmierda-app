@@ -30,18 +30,18 @@ const CMS_NAV_ITEMS: NavItem[] = [
     badge: "Fixtures",
   },
   {
+    href: "/cms/postmatchresult",
+    label: "Add Match Results & Recaps",
+    description: "Scores, Scorers & MOTM",
+    icon: "⚽",
+    badge: "Results",
+  },
+  {
     href: "/cms/nextgameplayeravailability",
     label: "Player Availability",
     description: "Squad Attendance Tracker",
     icon: "📋",
     badge: "Lineup",
-  },
-  {
-    href: "/cms/postmatchresult",
-    label: "Match Results & Recaps",
-    description: "Scores, Scorers & MOTM",
-    icon: "⚽",
-    badge: "Results",
   },
   {
     href: "/cms/competition",
@@ -56,6 +56,20 @@ const CMS_NAV_ITEMS: NavItem[] = [
     description: "Roster, Photos & Numbers",
     icon: "👥",
     badge: "Squad",
+  },
+  {
+    href: "/cms/sponsors",
+    label: "Sponsors & Partners",
+    description: "Badges, Logos & URLs",
+    icon: "🤝",
+    badge: "Sponsors",
+  },
+  {
+    href: "/cms/analytics",
+    label: "Activity Logs & Analytics",
+    description: "Audit Trail & Admin History",
+    icon: "📜",
+    badge: "Logs",
   },
 ];
 
@@ -129,18 +143,19 @@ export default function AdminMenuDropdown() {
         onClick={() => setIsOpen(!isOpen)}
         aria-expanded={isOpen}
         aria-haspopup="true"
-        className="flex items-center gap-1.5 sm:gap-2 bg-gray-900/90 hover:bg-gray-800 backdrop-blur-xl px-2.5 py-1 sm:px-3.5 sm:py-1.5 md:px-4 md:py-2 rounded-full text-white hover:text-emerald-400 transition-all shadow-lg border border-gray-700/80 hover:border-emerald-500/50 focus:outline-none shrink-0 cursor-pointer group"
+        className="flex items-center gap-1.5 sm:gap-2 bg-gray-900/90 hover:bg-gray-800 backdrop-blur-xl p-1 sm:px-3.5 sm:py-1.5 md:px-4 md:py-2 rounded-full text-white hover:text-emerald-400 transition-all shadow-lg border border-gray-700/80 hover:border-emerald-500/50 focus:outline-none shrink-0 cursor-pointer group"
+        title={`Admin: ${username}`}
       >
-        <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 flex items-center justify-center text-[10px] sm:text-xs font-black shadow-inner">
+        <div className="w-7 h-7 sm:w-6 sm:h-6 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-300 flex items-center justify-center text-xs font-black shadow-inner shrink-0">
           {initial}
         </div>
-        <span className="font-bold text-[11px] sm:text-xs md:text-sm truncate max-w-[85px] sm:max-w-[130px] md:max-w-[180px]">
+        <span className="hidden sm:inline font-bold text-xs md:text-sm truncate sm:max-w-[120px] md:max-w-[180px]">
           <span className="hidden md:inline text-gray-300 font-medium">Welcome, </span>
           <span className="text-white group-hover:text-emerald-300">{username}</span>
         </span>
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          className={`h-3 w-3 sm:h-3.5 sm:w-3.5 md:h-4 md:w-4 text-gray-400 group-hover:text-emerald-300 transition-transform duration-200 ${
+          className={`hidden sm:block h-3.5 w-3.5 md:h-4 md:w-4 text-gray-400 group-hover:text-emerald-300 transition-transform duration-200 shrink-0 ${
             isOpen ? "rotate-180" : ""
           }`}
           fill="none"
@@ -151,12 +166,22 @@ export default function AdminMenuDropdown() {
         </svg>
       </button>
 
+      {/* Mobile Backdrop Overlay */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-72 sm:w-80 md:w-84 max-h-[85vh] overflow-y-auto custom-scrollbar bg-gray-950/95 backdrop-blur-2xl border border-gray-700/80 rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.85)] z-50 animate-in fade-in slide-in-from-top-2 duration-150 p-2 space-y-1">
+        <div
+          className="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 sm:hidden"
+          onClick={() => setIsOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Dropdown Container: Full-width friendly on mobile, right-anchored on desktop */}
+      {isOpen && (
+        <div className="fixed inset-x-2.5 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 w-auto sm:w-80 md:w-84 max-h-[calc(100dvh-5rem)] sm:max-h-[85vh] overflow-y-auto overscroll-contain bg-gray-950/98 backdrop-blur-2xl border border-gray-700/90 rounded-2xl shadow-[0_16px_50px_rgba(0,0,0,0.95)] z-50 p-2.5 sm:p-2 space-y-1">
           {/* User Profile Header Card */}
-          <div className="p-3 mb-1.5 rounded-xl bg-gradient-to-r from-gray-900 via-gray-900/90 to-gray-950 border border-gray-800 flex items-center justify-between gap-3">
+          <div className="p-2.5 sm:p-3 mb-1.5 rounded-xl bg-gradient-to-r from-gray-900 via-gray-900/90 to-gray-950 border border-gray-800 flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 flex items-center justify-center text-sm font-black shrink-0 shadow-md">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 flex items-center justify-center text-xs sm:text-sm font-black shrink-0 shadow-md">
                 {initial}
               </div>
               <div className="min-w-0">
@@ -169,9 +194,19 @@ export default function AdminMenuDropdown() {
               </div>
             </div>
 
-            <span className="px-2 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-[10px] font-bold text-emerald-300 shrink-0">
-              CMS Access
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-[10px] font-bold text-emerald-300 shrink-0">
+                CMS Access
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="sm:hidden px-2 py-1 rounded-lg bg-gray-800/80 hover:bg-gray-700 text-gray-300 hover:text-white text-xs font-bold transition-colors"
+                aria-label="Close menu"
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">

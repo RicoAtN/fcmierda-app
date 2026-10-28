@@ -26,7 +26,7 @@ export default function Menu() {
   const showMuted = !isMounted || isMuted;
 
   return (
-    <nav className="absolute top-0 left-0 w-full flex items-center justify-between py-3 sm:py-4 md:py-6 z-30 px-2.5 sm:px-4 md:px-8 max-w-7xl mx-auto right-0">
+    <nav className="absolute top-0 left-0 w-full flex items-center justify-between py-3 sm:py-4 md:py-6 z-40 px-2 sm:px-4 md:px-8 max-w-7xl mx-auto right-0">
       {/* Left side controls */}
       <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
         <Link
@@ -64,16 +64,16 @@ export default function Menu() {
       </div>
 
       {/* Main Navigation Glass Capsule */}
-      <ul className="flex flex-nowrap items-center justify-center gap-0.5 sm:gap-1.5 md:gap-3 lg:gap-6 bg-white/70 hover:bg-white/80 backdrop-blur-xl px-2 sm:px-3.5 md:px-6 lg:px-8 py-1 sm:py-1.5 md:py-2.5 rounded-full shadow-lg shadow-black/15 border border-white/40 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] mx-1 sm:mx-2 flex-shrink-0 transition-all duration-200">
+      <ul className="flex items-center justify-center gap-0.5 xs:gap-1 sm:gap-2 md:gap-3 lg:gap-6 bg-white/75 hover:bg-white/85 backdrop-blur-xl px-2 sm:px-4 md:px-6 lg:px-8 py-1 sm:py-1.5 md:py-2.5 rounded-full shadow-lg shadow-black/15 border border-white/40 shrink-0 transition-all duration-200">
         {NAV_LINKS.map((link) => {
           const isActive = pathname === link.href;
           return (
-            <li key={link.href} className="flex-shrink-0">
+            <li key={link.href} className="shrink-0">
               <Link
                 href={link.href}
                 className={`block font-bold text-[11px] sm:text-xs md:text-sm lg:text-base px-2 sm:px-2.5 md:px-3.5 py-1 sm:py-1.5 rounded-full transition-all duration-200 whitespace-nowrap ${
                   isActive
-                    ? "text-emerald-950 bg-emerald-500/20 shadow-inner"
+                    ? "text-emerald-950 bg-emerald-500/25 shadow-inner font-extrabold"
                     : "text-gray-900 hover:text-emerald-700 hover:bg-black/5"
                 }`}
               >
