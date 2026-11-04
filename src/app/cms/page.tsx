@@ -51,12 +51,12 @@ const CMS_MODULES = [
     buttonText: "Manage Sponsors →",
   },
   {
-    title: "Logging & Analytics",
-    description: "Track all creations & edits across matches, players, competitions, and sponsors with admin account audit trails.",
+    title: "Website Analytics & Logs",
+    description: "Track page visits, popular pages, web push notification subscribers, and admin audit trails.",
     href: "/cms/analytics",
-    icon: "📜",
-    badge: "Audit Logs & Admins",
-    buttonText: "View Activity & Logs →",
+    icon: "📈",
+    badge: "Traffic & Audience",
+    buttonText: "View Analytics & Logs →",
   },
 ];
 

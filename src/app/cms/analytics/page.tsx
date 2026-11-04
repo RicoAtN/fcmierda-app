@@ -4,6 +4,7 @@ import Footer from "@/components/Footer";
 import Link from "next/link";
 import { sql } from "@/lib/db";
 import { getCmsActivityLogs, CmsActivityLog } from "@/lib/cms-logger";
+import { getTrafficAnalytics, TrafficAnalyticsSummary } from "@/lib/traffic-analytics";
 import ClientAnalyticsSections from "./ClientAnalyticsSections";
 
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
@@ -158,58 +159,36 @@ async function getAnalyticsData() {
 }
 
 export default async function AnalyticsPage() {
-  const { admins, pushTotal, deviceBreakdown, recentSubs, metrics, activityLogs, isDbError } = await getAnalyticsData();
+  const [{ admins, pushTotal, deviceBreakdown, recentSubs, metrics, activityLogs, isDbError }, trafficData] =
+    await Promise.all([getAnalyticsData(), getTrafficAnalytics()]);
 
   return (
     <div className={`relative min-h-screen flex flex-col items-center bg-gray-900 text-white overflow-x-hidden ${montserrat.className}`}>
       <Menu />
 
       <main className="w-full flex-1 flex flex-col items-center pt-24 sm:pt-36 pb-20 px-3.5 sm:px-6">
-        {/* Navigation Breadcrumbs & Jump Anchors */}
-        <div className="max-w-5xl w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        {/* Navigation Breadcrumb */}
+        <div className="max-w-5xl w-full mb-6 flex items-center justify-between">
           <Link
             href="/cms"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gray-900/90 hover:bg-gray-800 border border-gray-700 text-xs sm:text-sm font-semibold text-gray-200 hover:text-emerald-300 transition-all shadow-sm"
           >
             <span>←</span>
-            <span>Back to CMS</span>
+            <span>Terug naar CMS</span>
           </Link>
 
-          <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-semibold">
-            <a
-              href="#activity-logs"
-              className="px-3.5 py-1.5 rounded-full bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-300 transition-all shadow-sm"
-            >
-              📜 Activity Logs
-            </a>
-            <a
-              href="#admins"
-              className="px-3.5 py-1.5 rounded-full bg-gray-900/90 hover:bg-gray-800 border border-gray-700 text-gray-300 hover:text-white transition-all shadow-sm"
-            >
-              👥 Admins &amp; Roles
-            </a>
-            <a
-              href="#push-analytics"
-              className="px-3.5 py-1.5 rounded-full bg-gray-900/90 hover:bg-gray-800 border border-gray-700 text-gray-300 hover:text-white transition-all shadow-sm"
-            >
-              🔔 Push Audience
-            </a>
-            <a
-              href="#platform-metrics"
-              className="px-3.5 py-1.5 rounded-full bg-gray-900/90 hover:bg-gray-800 border border-gray-700 text-gray-300 hover:text-white transition-all shadow-sm"
-            >
-              📊 System Metrics
-            </a>
-          </div>
+          <span className="text-xs font-mono text-emerald-400 bg-emerald-950/80 px-3 py-1 rounded-full border border-emerald-500/30 font-bold">
+            Live Telemetrie Hub
+          </span>
         </div>
 
         {/* Hero Header */}
         <div className="max-w-3xl w-full text-center mb-8 sm:mb-10">
           <h1 className={`text-3xl sm:text-5xl font-extrabold text-white tracking-tight mb-3 drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] ${robotoSlab.className}`}>
-            Logging &amp; Analytics
+            Website Analytics &amp; Statistieken
           </h1>
           <p className="text-sm sm:text-base md:text-lg text-gray-200 font-medium max-w-2xl mx-auto leading-relaxed">
-            Audit logs of CMS actions, administrator role permissions, web push subscribers, and database system metrics.
+            Inzicht in websitebezoekers, populaire pagina&apos;s, apparaten, web push notificatie-abonnees en beheerdersactiviteiten.
           </p>
         </div>
 
@@ -222,7 +201,7 @@ export default async function AnalyticsPage() {
           </div>
         )}
 
-        {/* Interactive Collapsible Sections Accordion (Collapsed by Default) */}
+        {/* Interactive 3-Tab Analytics Dashboard */}
         <ClientAnalyticsSections
           admins={admins}
           pushTotal={pushTotal}
@@ -230,6 +209,7 @@ export default async function AnalyticsPage() {
           recentSubs={recentSubs}
           metrics={metrics}
           activityLogs={activityLogs}
+          trafficData={trafficData}
         />
       </main>
 

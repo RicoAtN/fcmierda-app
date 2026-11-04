@@ -66,10 +66,10 @@ const CMS_NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/cms/analytics",
-    label: "Activity Logs & Analytics",
-    description: "Audit Trail & Admin History",
-    icon: "📜",
-    badge: "Logs",
+    label: "Website Analytics & Logs",
+    description: "Visitors, Top Pages & Push",
+    icon: "📈",
+    badge: "Traffic",
   },
 ];
 
