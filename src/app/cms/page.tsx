@@ -1,13 +1,11 @@
 "use client";
 
-import { Roboto_Slab, Montserrat } from "next/font/google";
+import { robotoSlab, montserrat } from "@/lib/fonts";
 import Menu from "@/components/Menu";
 import Footer from "@/components/Footer";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "800"] });
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 const CMS_MODULES = [
   {

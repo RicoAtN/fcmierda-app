@@ -1,4 +1,4 @@
-import { Roboto_Slab, Montserrat } from "next/font/google";
+import { robotoSlab, montserrat } from "@/lib/fonts";
 import Link from "next/link";
 import Image from "next/image";
 import Menu from "@/components/Menu";
@@ -9,6 +9,11 @@ import Sponsors from "@/components/Sponsors";
 import SubscribeNotificationsButton from "@/components/SubscribeNotificationsButton";
 import OpponentNotificationPrompt from "@/components/OpponentNotificationPrompt";
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
+import {
+  getLongTermMeta,
+  isAbsentStatus,
+  toLongTermAttendanceValue,
+} from "@/lib/long-term-status";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -16,8 +21,6 @@ export const metadata: Metadata = {
   description: "Check FC Mierda's upcoming match details, kickoff times, location, and player availability.",
 };
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "800"] });
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 // Helper to format date with Weekday and structured components (timezone-safe)
 function formatMatchDate(dateStr: string) {
@@ -193,13 +196,14 @@ type PlayerMapItem = {
   number: string | null;
   position: string | null;
   positionCode: "gk" | "v" | "m" | "a" | null;
+  longTermStatus: string | null;
 };
 
-// Fetch player metadata (number, position, id) from database
+// Fetch player metadata (number, position, id, long_term_status) from database
 async function getPlayersMap(): Promise<Record<string, PlayerMapItem>> {
   try {
     const rows = await sql`
-      SELECT player_id, player_name, player_number, player_position
+      SELECT player_id, player_name, player_number, player_position, long_term_status
       FROM player_statistics
       WHERE player_name IS NOT NULL
     `;
@@ -213,6 +217,7 @@ async function getPlayersMap(): Promise<Record<string, PlayerMapItem>> {
           number: r.player_number ? String(r.player_number).replace(/^#\s*/, "") : null,
           position: r.player_position,
           positionCode: code,
+          longTermStatus: r.long_term_status ? String(r.long_term_status) : null,
         };
       }
     }
@@ -433,7 +438,25 @@ export default async function FixturesPage() {
   const last5HistoricMatches = historicMatches.slice(0, 5);
 
   // Attendance processing (sorted: GK -> Defenders -> Midfielders -> Attackers)
-  const attendance = nextGame.attendance || {};
+  const rawAttendance: Record<string, string> = nextGame.attendance || {};
+  const attendance: Record<string, string> = { ...rawAttendance };
+
+  // Ensure any player with an active persistent long-term status is reflected even if next_game was reset
+  const existingKeysLower = new Map<string, string>();
+  for (const k of Object.keys(attendance)) {
+    existingKeysLower.set(cleanPlayerDisplayName(k).toLowerCase(), k);
+  }
+  for (const pInfo of Object.values(playersMap)) {
+    const ltVal = toLongTermAttendanceValue(pInfo.longTermStatus);
+    if (!ltVal) continue;
+    const cleanLower = cleanPlayerDisplayName(pInfo.name).toLowerCase();
+    const matchedKey = existingKeysLower.get(cleanLower);
+    const cur = matchedKey ? attendance[matchedKey] : undefined;
+    if (!cur || cur === "unknown" || cur === "absent" || cur.startsWith("lt:")) {
+      attendance[matchedKey || cleanPlayerDisplayName(pInfo.name)] = ltVal;
+    }
+  }
+
   const present = sortPlayersByPosition(
     Object.entries(attendance)
       .filter(([_, status]) => status === "present")
@@ -448,7 +471,7 @@ export default async function FixturesPage() {
   );
   const absent = sortPlayersByPosition(
     Object.entries(attendance)
-      .filter(([_, status]) => status === "absent")
+      .filter(([_, status]) => isAbsentStatus(String(status)))
       .map(([name]) => name),
     playersMap
   );
@@ -847,10 +870,13 @@ export default async function FixturesPage() {
                       {absent.map((name) => {
                         const playerInfo = findPlayerData(name, playersMap);
                         const displayName = cleanPlayerDisplayName(name, playerInfo);
+                        const ltMeta = getLongTermMeta(
+                          attendance[name] || playerInfo?.longTermStatus
+                        );
                         return (
                           <div
                             key={name}
-                            className="px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-md sm:rounded-lg bg-black/40 border border-rose-500/20 text-[10px] sm:text-xs md:text-sm font-semibold text-rose-200/80 flex items-center min-w-0 overflow-hidden shadow-sm"
+                            className="px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-md sm:rounded-lg bg-black/40 border border-rose-500/20 text-[10px] sm:text-xs md:text-sm font-semibold text-rose-200/80 flex items-center justify-between gap-1 min-w-0 overflow-hidden shadow-sm"
                           >
                             <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1">
                               <span className="w-1.5 h-1.5 sm:w-1.5 sm:h-1.5 rounded-full bg-rose-400 shrink-0" />
@@ -878,6 +904,15 @@ export default async function FixturesPage() {
                                 </div>
                               )}
                             </div>
+                            {ltMeta && (
+                              <span
+                                className="inline-flex items-center gap-1 px-1 sm:px-1.5 py-0.5 rounded bg-rose-950/80 border border-rose-500/25 text-[9px] sm:text-[10px] font-medium text-rose-300 shrink-0 leading-none"
+                                title={`Long-term absent: ${ltMeta.label}`}
+                              >
+                                <span>{ltMeta.emoji}</span>
+                                <span className="hidden md:inline">{ltMeta.shortLabel}</span>
+                              </span>
+                            )}
                           </div>
                         );
                       })}

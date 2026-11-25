@@ -1,10 +1,9 @@
 "use client";
 import React, { useState } from "react";
-import { Roboto_Slab } from "next/font/google";
+import { robotoSlab } from "@/lib/fonts";
 import { addPlayerAction } from "./actions";
 import PlayerPhotoUploader from "@/components/PlayerPhotoUploader";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "900"] });
 
 export default function ClientAddPlayer() {
   const [isExpanded, setIsExpanded] = useState(false);

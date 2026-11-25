@@ -4,13 +4,11 @@ import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Roboto_Slab, Montserrat } from "next/font/google";
+import { robotoSlab, montserrat } from "@/lib/fonts";
 import Menu from "@/components/Menu";
 import Footer from "@/components/Footer";
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700"] });
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "600"] });
 
 interface Sponsor {
   id?: number;
@@ -459,15 +457,16 @@ export default function SponsorsCMSPage() {
                 {/* Current or Uploaded Logo Preview */}
                 {formData.logo ? (
                   <div className="flex flex-col sm:flex-row items-center gap-4 p-3.5 rounded-xl bg-gray-900/90 border border-gray-800">
-                    <div className="relative w-36 h-24 rounded-lg bg-black/70 flex items-center justify-center p-2 border border-gray-800 overflow-hidden">
-                      <Image
-                        src={formData.logo}
-                        alt="Logo preview"
-                        width={144}
-                        height={96}
-                        className="max-h-full max-w-full object-contain"
-                        unoptimized
-                      />
+                    <div className="w-36 h-24 rounded-lg bg-black/70 flex items-center justify-center p-2 border border-gray-800 overflow-hidden">
+                      <div className="relative w-full h-full">
+                        <Image
+                          src={formData.logo}
+                          alt="Logo preview"
+                          fill
+                          className="object-contain"
+                          unoptimized
+                        />
+                      </div>
                     </div>
                     <div className="flex-1 min-w-0 text-left">
                       <div className="text-xs text-emerald-400 font-semibold mb-1 flex items-center gap-1.5">
@@ -574,14 +573,15 @@ export default function SponsorsCMSPage() {
                     <div className="flex items-start justify-between gap-4 mb-4">
                       <div className="w-24 h-16 rounded-xl bg-black/60 border border-gray-800 flex items-center justify-center p-2 flex-shrink-0 overflow-hidden">
                         {s.logo ? (
-                          <Image
-                            src={s.logo}
-                            alt={s.name}
-                            width={96}
-                            height={64}
-                            className="max-h-full max-w-full object-contain"
-                            unoptimized
-                          />
+                          <div className="relative w-full h-full">
+                            <Image
+                              src={s.logo}
+                              alt={s.name}
+                              fill
+                              className="object-contain"
+                              unoptimized
+                            />
+                          </div>
                         ) : (
                           <span className="text-xs text-gray-500">No logo</span>
                         )}

@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useState, useMemo, useTransition, useEffect } from "react";
-import { Roboto_Slab } from "next/font/google";
+import { robotoSlab } from "@/lib/fonts";
 import { CmsActivityLog } from "@/lib/cms-logger";
 import { refreshAnalyticsAction } from "./actions";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "800"] });
 
 interface ClientActivityLogsProps {
   initialLogs?: CmsActivityLog[];

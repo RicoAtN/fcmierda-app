@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useMemo, useState, useEffect } from "react";
-import { Roboto_Slab } from "next/font/google";
+import { robotoSlab } from "@/lib/fonts";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "800"] });
 
 export type MatchResultItem = {
   id: number;

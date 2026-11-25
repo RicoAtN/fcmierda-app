@@ -2,10 +2,9 @@
 import React, { useState } from "react";
 import { updatePlayerAction } from "./actions";
 import PlayerPhotoUploader from "@/components/PlayerPhotoUploader";
-import { Roboto_Slab } from "next/font/google";
+import { robotoSlab } from "@/lib/fonts";
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "900"] });
 
 function ExpandableText({ text }: { text: string }) {
   const [isExpanded, setIsExpanded] = useState(false);

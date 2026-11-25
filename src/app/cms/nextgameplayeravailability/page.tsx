@@ -2,12 +2,10 @@
 import Menu from "@/components/Menu";
 import Footer from "@/components/Footer";
 import PlayerAttendance from "@/components/PlayerAttendance";
-import { Roboto_Slab, Montserrat } from "next/font/google";
+import { robotoSlab, montserrat } from "@/lib/fonts";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "800"] });
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 function formatDateWithWeekday(dateStr: string) {
   if (!dateStr || dateStr === "-") return "-";
@@ -71,7 +69,7 @@ export default function NextGameDetailsPage() {
 
       <main className="w-full flex-1 flex flex-col items-center pt-24 sm:pt-36 pb-16 px-3.5 sm:px-6">
         {/* Navigation Breadcrumbs */}
-        <div className="max-w-2xl w-full mb-6 flex items-center justify-between">
+        <div className="max-w-2xl sm:max-w-3xl w-full mb-6 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Link
               href="/cms"
@@ -91,7 +89,7 @@ export default function NextGameDetailsPage() {
         </div>
 
         {/* Hero Header */}
-        <div className="max-w-2xl w-full text-center mb-6">
+        <div className="max-w-2xl sm:max-w-3xl w-full text-center mb-6">
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-2xl mb-3 shadow-inner">
             👥
           </div>
@@ -106,7 +104,7 @@ export default function NextGameDetailsPage() {
         {/* Main Form Card */}
         <div
           id="player-availability"
-          className="max-w-2xl w-full rounded-2xl p-5 sm:p-7 text-white bg-gray-950/85 border border-gray-800 shadow-2xl backdrop-blur-md mx-auto mb-8"
+          className="max-w-2xl sm:max-w-3xl w-full rounded-2xl p-4 sm:p-7 text-white bg-gray-950/85 border border-gray-800 shadow-2xl backdrop-blur-md mx-auto mb-8"
         >
           {/* 3-Box Match Info Row */}
           <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-6">

@@ -1,13 +1,11 @@
 "use client";
 import React, { useEffect, useState, useMemo } from "react";
-import { Roboto_Slab, Montserrat } from "next/font/google";
+import { robotoSlab, montserrat } from "@/lib/fonts";
 import Menu from "@/components/Menu";
 import Footer from "@/components/Footer";
 import TeamForm from "@/components/TeamForm";
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "800", "900"] });
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 function CrownIcon({ className = "w-3.5 h-3.5 text-amber-400" }: { className?: string }) {
   return (

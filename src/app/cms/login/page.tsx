@@ -3,17 +3,9 @@
 import { login } from "../actions";
 import { useActionState } from "react";
 import Menu from "@/components/Menu";
-import { Roboto_Slab, Montserrat } from "next/font/google";
+import { robotoSlab, montserrat } from "@/lib/fonts";
 
-const robotoSlab = Roboto_Slab({
-  subsets: ["latin"],
-  weight: ["700", "900"],
-});
 
-const montserrat = Montserrat({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
 
 const initialState = {
   error: "",

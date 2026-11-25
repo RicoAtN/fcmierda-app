@@ -1,14 +1,22 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Roboto_Slab } from "next/font/google";
+import { robotoSlab } from "@/lib/fonts";
 import AvailabilityPushModal from "@/components/AvailabilityPushModal";
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
 import { syncPushSubscription, getActualPushSubscription } from "@/lib/push-sync";
+import {
+  LONG_TERM_STATUS_OPTIONS,
+  isLongTermStatus,
+  toLongTermAttendanceValue,
+} from "@/lib/long-term-status";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "800"] });
-
-type UiPlayer = { key: string; name: string; number?: string };
+type UiPlayer = {
+  key: string;
+  name: string;
+  number?: string;
+  longTermStatus?: string | null;
+};
 type Substitute = { name: string; status: string };
 
 interface PlayerAttendanceProps {
@@ -16,6 +24,9 @@ interface PlayerAttendanceProps {
 }
 
 function getStatusSelectBorder(status?: string) {
+  if (isLongTermStatus(status)) {
+    return "border-rose-400/65 bg-rose-950/35 text-rose-200";
+  }
   switch (status) {
     case "present":
       return "border-emerald-500/60 text-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.15)]";
@@ -190,7 +201,8 @@ export default function PlayerAttendance({ onGameDataLoaded }: PlayerAttendanceP
             const rawName = String(p?.player_name ?? "");
             const name = stripLeadingNumber(rawName);
             const number = extractNumber(p?.player_number, rawName);
-            return { key: name, name, number };
+            const longTermStatus = p?.long_term_status ? String(p.long_term_status) : null;
+            return { key: name, name, number, longTermStatus };
           })
           .filter((p: UiPlayer) => p.name.length);
 
@@ -228,10 +240,16 @@ export default function PlayerAttendance({ onGameDataLoaded }: PlayerAttendanceP
             Object.entries(incoming).map(([k, v]) => [normalizeKey(k), String(v || "unknown")])
           );
 
-          // Merge fetched players with existing attendance
+          // Merge fetched players with existing attendance & persistent long-term status
           const initialAttendance = { ...normalizedIncoming };
           fetchedPlayers.forEach((p) => {
-            if (!initialAttendance[p.key]) initialAttendance[p.key] = "unknown";
+            const ltVal = toLongTermAttendanceValue(p.longTermStatus);
+            const cur = initialAttendance[p.key];
+            if (ltVal && (!cur || cur === "unknown" || cur === "absent" || isLongTermStatus(cur))) {
+              initialAttendance[p.key] = ltVal;
+            } else if (!cur) {
+              initialAttendance[p.key] = "unknown";
+            }
           });
           setAttendance(initialAttendance);
 
@@ -264,6 +282,12 @@ export default function PlayerAttendance({ onGameDataLoaded }: PlayerAttendanceP
           } catch {
             // ignore
           }
+        } else if (fetchedPlayers.length > 0) {
+          const fallbackAttendance: Record<string, string> = {};
+          fetchedPlayers.forEach((p) => {
+            fallbackAttendance[p.key] = toLongTermAttendanceValue(p.longTermStatus) || "unknown";
+          });
+          setAttendance(fallbackAttendance);
         }
       } catch (e: any) {
         if (isMounted) {
@@ -324,7 +348,12 @@ export default function PlayerAttendance({ onGameDataLoaded }: PlayerAttendanceP
       const res = await fetch("/api/next-game", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, attendance: mergedAttendance, timestamp }),
+        body: JSON.stringify({
+          ...form,
+          attendance: mergedAttendance,
+          syncLongTerm: true,
+          timestamp,
+        }),
       });
 
       if (!res.ok) {
@@ -333,9 +362,11 @@ export default function PlayerAttendance({ onGameDataLoaded }: PlayerAttendanceP
 
       setStatus("✓ Availability successfully saved!");
 
-      // Update local session cache with newest attendance
+      // Update local session & persistent cache with newest attendance
       try {
-        sessionStorage.setItem("fcmierda_attendance_cache", JSON.stringify(mergedAttendance));
+        const mergedStr = JSON.stringify(mergedAttendance);
+        sessionStorage.setItem("fcmierda_attendance_cache", mergedStr);
+        localStorage.setItem("fcmierda_attendance_cache", mergedStr);
       } catch {
         // ignore
       }
@@ -377,8 +408,9 @@ export default function PlayerAttendance({ onGameDataLoaded }: PlayerAttendanceP
             No login required
           </span>
         </div>
-        <p className="text-xs text-gray-400 mb-2.5">
-          Please update your own status. Changes are saved for the entire team.
+        <p className="text-xs text-gray-400 mb-2.5 leading-relaxed">
+          Update your status for this match, or choose a{" "}
+          <span className="text-gray-300 font-medium">Long-Term Absent</span> reason in the dropdown so it stays active across future matches until changed.
         </p>
 
         {isLoading && playersData.length === 0 ? (
@@ -390,44 +422,76 @@ export default function PlayerAttendance({ onGameDataLoaded }: PlayerAttendanceP
                 className="flex items-center justify-between gap-2 bg-gray-900 border border-gray-800 rounded-lg p-2 animate-pulse"
               >
                 <div className="h-4 bg-gray-700/60 rounded w-28 sm:w-32"></div>
-                <div className="h-7 bg-gray-700/80 rounded w-[100px] sm:w-[120px]"></div>
+                <div className="h-7 bg-gray-700/80 rounded w-[140px] sm:w-[152px]"></div>
               </div>
             ))}
           </div>
         ) : (
           /* Players Grid */
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
-            {playersData.map((p) => (
-              <div
-                key={p.key}
-                className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-gray-900 border border-gray-800 hover:border-gray-700 transition-colors"
-              >
-                <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                  {p.number ? (
-                    <span className="font-mono font-bold text-xs text-amber-400 shrink-0">
-                      #{p.number}.
-                    </span>
-                  ) : null}
-                  <span className="font-medium text-gray-100 text-xs sm:text-sm truncate">
-                    {p.name}
-                  </span>
-                </div>
-                <select
-                  value={attendance[p.key] ?? "unknown"}
-                  onChange={(e) => setAttendance({ ...attendance, [p.key]: e.target.value })}
-                  className={`py-1 px-2 rounded bg-black/80 border text-xs sm:text-sm font-medium outline-none transition-colors cursor-pointer min-w-[105px] sm:min-w-[120px] shrink-0 ${getStatusSelectBorder(
-                    attendance[p.key]
-                  )}`}
+            {playersData.map((p, idx) => {
+              const currentStatus = attendance[p.key] ?? "unknown";
+              const isLt = isLongTermStatus(currentStatus);
+              const selectId = `player-availability-${idx}`;
+
+              return (
+                <div
+                  key={p.key}
+                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border transition-colors ${
+                    isLt
+                      ? "bg-rose-950/15 border-rose-500/30 hover:border-rose-500/45"
+                      : "bg-gray-900 border-gray-800 hover:border-gray-700"
+                  }`}
                 >
-                  <option value="unknown" className="bg-gray-950 text-gray-300">⚪ Unknown</option>
-                  <option value="present" className="bg-gray-950 text-emerald-300">🟢 Present</option>
-                  <option value="not sure" className="bg-gray-950 text-amber-300">🟠 Not sure</option>
-                  <option value="absent" className="bg-gray-950 text-rose-300">🔴 Absent</option>
-                  <option value="supporter" className="bg-gray-950 text-blue-300">🔵 Supporter</option>
-                  <option value="coach" className="bg-gray-950 text-cyan-300">🧢 Coach</option>
-                </select>
-              </div>
-            ))}
+                  <label
+                    htmlFor={selectId}
+                    className="flex items-center gap-1.5 min-w-0 flex-1 cursor-pointer py-0.5"
+                  >
+                    {p.number ? (
+                      <span className="font-mono font-bold text-xs text-amber-400 shrink-0">
+                        #{p.number}.
+                      </span>
+                    ) : null}
+                    <span className="font-medium text-gray-100 text-xs sm:text-sm truncate">
+                      {p.name}
+                    </span>
+                    {isLt && (
+                      <span
+                        className="inline-flex items-center px-1 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-[10px] leading-none text-rose-300 shrink-0"
+                        title="Long-term status — stays active across future match resets"
+                      >
+                        📌
+                      </span>
+                    )}
+                  </label>
+                  <select
+                    id={selectId}
+                    name={`attendance_${p.key}`}
+                    value={currentStatus}
+                    onChange={(e) => setAttendance({ ...attendance, [p.key]: e.target.value })}
+                    className={`py-1 px-2 rounded-md bg-black/80 border text-xs sm:text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 transition-colors cursor-pointer w-[144px] sm:w-[154px] shrink-0 ${getStatusSelectBorder(
+                      currentStatus
+                    )}`}
+                  >
+                    <optgroup label="This Match" className="bg-gray-950 text-gray-400">
+                      <option value="unknown" className="bg-gray-950 text-gray-300">⚪ Unknown</option>
+                      <option value="present" className="bg-gray-950 text-emerald-300">🟢 Present</option>
+                      <option value="not sure" className="bg-gray-950 text-amber-300">🟠 Not sure</option>
+                      <option value="absent" className="bg-gray-950 text-rose-300">🔴 Absent</option>
+                      <option value="supporter" className="bg-gray-950 text-blue-300">🔵 Supporter</option>
+                      <option value="coach" className="bg-gray-950 text-cyan-300">🧢 Coach</option>
+                    </optgroup>
+                    <optgroup label="Long-Term Absent (persists)" className="bg-gray-950 text-rose-300">
+                      {LONG_TERM_STATUS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value} className="bg-gray-950 text-rose-200">
+                          {opt.emoji} {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -507,6 +571,8 @@ export default function PlayerAttendance({ onGameDataLoaded }: PlayerAttendanceP
 
         {status && (
           <div
+            role="status"
+            aria-live="polite"
             className={`text-xs sm:text-sm font-semibold ${
               status.includes("Failed") ? "text-rose-400" : "text-emerald-400"
             }`}

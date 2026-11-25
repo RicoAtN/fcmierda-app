@@ -1,7 +1,7 @@
 "use client";
 import React from "react";
 import Image from "next/image";
-import { Roboto_Slab, Montserrat } from "next/font/google";
+import { robotoSlab, montserrat } from "@/lib/fonts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -12,8 +12,6 @@ export type PlayerMapData = {
   number?: string | null;
 };
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "800"] });
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 type GoalScorer = {
   goalNumber?: number | string;

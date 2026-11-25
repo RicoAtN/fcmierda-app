@@ -1,4 +1,4 @@
-import { Roboto_Slab, Montserrat } from "next/font/google";
+import { robotoSlab, montserrat } from "@/lib/fonts";
 import Menu from "@/components/Menu";
 import { sql } from "@/lib/db";
 import Footer from "@/components/Footer";
@@ -15,8 +15,6 @@ export const metadata: Metadata = {
   description: "View past FC Mierda match results, goal scorers, man of the match highlights, and competition standings.",
 };
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "800"] });
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 // Fetch all match results from Neon DB
 async function getAllResults(): Promise<{ results: MatchResult[]; isDbError: boolean }> {

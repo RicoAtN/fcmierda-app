@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Roboto_Slab, Montserrat } from "next/font/google";
+import { robotoSlab, montserrat } from "@/lib/fonts";
 import Menu from "@/components/Menu";
 import Footer from "@/components/Footer";
 import SubscriberStatsBadge from "@/components/SubscriberStatsBadge";
@@ -8,8 +8,6 @@ import { useRouter } from "next/navigation";
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
 import ScorelinePicker from "@/components/ScorelinePicker";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700"] });
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "600"] });
 
 function safeArray(val: unknown): string[] {
   if (Array.isArray(val)) return val;

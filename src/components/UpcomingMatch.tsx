@@ -1,9 +1,8 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import { Montserrat } from "next/font/google";
+import { montserrat } from "@/lib/fonts";
 import Link from "next/link";
 
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "600", "700"] });
 
 export default function UpcomingMatch() {
   const [nextGame, setNextGame] = useState<{ opponent: string; date: string; time: string; location: string } | null>(null);

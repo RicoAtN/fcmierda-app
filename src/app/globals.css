@@ -111,3 +111,38 @@ body {
   animation-delay: 0.44s;
 }
 
+/* Subtle shiny glance over muted speaker button, repeating every 30s */
+@keyframes speaker-sheen {
+  0% {
+    opacity: 0;
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  0.5% {
+    opacity: 1;
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  4% {
+    opacity: 1;
+    transform: translateX(140%) skewX(-20deg);
+  }
+  4.5%, 100% {
+    opacity: 0;
+    transform: translateX(140%) skewX(-20deg);
+  }
+}
+
+.animate-speaker-sheen {
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 80%
+  );
+  opacity: 0;
+  transform: translateX(-140%) skewX(-20deg);
+  will-change: transform, opacity;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: speaker-sheen 30s ease-in-out 0.8s infinite;
+  }
+}
+

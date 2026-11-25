@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Roboto_Slab, Montserrat } from "next/font/google";
+import { robotoSlab, montserrat } from "@/lib/fonts";
 import Menu from "@/components/Menu";
 import Footer from "@/components/Footer";
 import SubscriberStatsBadge from "@/components/SubscriberStatsBadge";
@@ -8,9 +8,8 @@ import { useRouter } from "next/navigation";
 
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
 import KickoffTimePicker from "@/components/KickoffTimePicker";
+import { isLongTermStatus } from "@/lib/long-term-status";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700"] });
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "600"] });
 
 const players = [
   "#1 Alon",
@@ -187,7 +186,12 @@ export default function NextGameDetailsPage() {
 
     let finalAttendance = currentAttendance;
     if (resetAttendance) {
-      finalAttendance = Object.fromEntries(playersData.map((p) => [p.key, "unknown"]));
+      finalAttendance = Object.fromEntries(
+        playersData.map((p) => {
+          const existing = currentAttendance[p.key];
+          return [p.key, isLongTermStatus(existing) ? existing : "unknown"];
+        })
+      );
     }
 
     const finalOpponent = toBeAnnounced ? "To be announced soon" : form.opponent;
@@ -197,7 +201,13 @@ export default function NextGameDetailsPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // Only game details here; PlayerAttendance handles availability separately
-        body: JSON.stringify({ ...form, opponent: finalOpponent, attendance: finalAttendance, timestamp }),
+        body: JSON.stringify({
+          ...form,
+          opponent: finalOpponent,
+          attendance: finalAttendance,
+          resetAttendance,
+          timestamp,
+        }),
       });
       if (!res.ok) throw new Error(`Save failed (${res.status})`);
 
@@ -593,7 +603,7 @@ export default function NextGameDetailsPage() {
                   Reset player availability statuses to "unknown"
                 </label>
                 <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5">
-                  Select this for a new fixture so players can re-confirm their attendance.
+                  Select this for a new fixture so players can re-confirm their attendance. Long-term absences (injured, abroad, etc.) stay active.
                 </p>
               </div>
             </div>

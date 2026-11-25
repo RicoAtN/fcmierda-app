@@ -34,7 +34,7 @@ export default function MusicProvider({
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Initialize from localStorage if available (client-side), default to false (unmuted) for new users
+  // Initialize from localStorage if available (client-side), default to true (muted) for new users
   const [isMuted, setIsMuted] = useState<boolean>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -44,35 +44,36 @@ export default function MusicProvider({
         }
       } catch {}
     }
-    return false;
+    return true;
   });
 
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const userInteracted = useRef<boolean>(false);
 
-  // Sync state with localStorage on initial mount & handle initial play
+  // Sync state with localStorage on initial mount & handle initial play only if explicitly unmuted
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
 
+    let shouldMute = true;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved !== null) {
-        const shouldMute = JSON.parse(saved) === true;
-        setIsMuted(shouldMute);
-        audio.muted = shouldMute;
-        if (shouldMute) {
-          audio.pause();
-          setIsPlaying(false);
-          return;
-        }
+        shouldMute = JSON.parse(saved) === true;
       }
     } catch (e) {
       console.warn("Could not read music preference:", e);
     }
 
-    // New user (or unmuted returning user): attempt autoplay
-    audio.muted = false;
+    setIsMuted(shouldMute);
+    audio.muted = shouldMute;
+    if (shouldMute) {
+      audio.pause();
+      setIsPlaying(false);
+      return;
+    }
+
+    // Returning unmuted user: attempt autoplay
     audio
       .play()
       .then(() => {
@@ -195,7 +196,7 @@ export default function MusicProvider({
         src="/backgroundTrackMierda.mp3"
         loop
         muted={isMuted}
-        preload="auto"
+        preload="metadata"
       />
     </AudioContext.Provider>
   );

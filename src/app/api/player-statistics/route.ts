@@ -48,7 +48,8 @@ export async function GET(req: NextRequest) {
           ps.player_id,
           ps.player_name,
           ps.player_number,
-          ps.main_player
+          ps.main_player,
+          ps.long_term_status
         FROM player_statistics ps
         WHERE ps.player_name IS NOT NULL AND TRIM(ps.player_name) != ''
         ORDER BY ps.player_id;
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
         {
           status: 200,
           headers: {
-            "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+            "Cache-Control": "public, s-maxage=5, stale-while-revalidate=30",
           },
         }
       );

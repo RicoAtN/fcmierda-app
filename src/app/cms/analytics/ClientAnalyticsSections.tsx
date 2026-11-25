@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Roboto_Slab } from "next/font/google";
+import { robotoSlab } from "@/lib/fonts";
 import Link from "next/link";
 import ClientActivityLogs from "./ClientActivityLogs";
 import { CmsActivityLog } from "@/lib/cms-logger";
@@ -10,7 +10,6 @@ import {
   TrafficPeriodData,
 } from "@/lib/traffic-analytics";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "800", "900"] });
 
 type AdminUser = {
   id: number;

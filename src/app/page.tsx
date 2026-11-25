@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Roboto_Slab, Montserrat } from "next/font/google";
+import { robotoSlab, montserrat } from "@/lib/fonts";
 import Menu from "@/components/Menu";
 import Footer from "@/components/Footer";
 import TeamForm from "@/components/TeamForm";
@@ -8,8 +8,6 @@ import UpcomingMatch from "@/components/UpcomingMatch";
 import Sponsors from "@/components/Sponsors";
 import SubscribeNotificationsButton from "@/components/SubscribeNotificationsButton";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "800"] });
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 export default function Home() {
   return (

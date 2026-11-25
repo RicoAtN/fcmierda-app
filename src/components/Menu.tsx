@@ -51,12 +51,18 @@ export default function Menu() {
         </Link>
         <button
           onClick={toggleMute}
-          className="text-white hover:text-emerald-400 transition-all duration-200 focus:outline-none flex items-center justify-center p-1 sm:p-1.5 hover:scale-110 active:scale-95"
+          className="relative overflow-hidden rounded-full text-white hover:text-emerald-400 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 flex items-center justify-center p-1.5 sm:p-2 hover:scale-110 active:scale-95"
           aria-label={showMuted ? "Unmute background music" : "Mute background music"}
           title={showMuted ? "Unmute music" : "Mute music"}
         >
           {showMuted ? (
-            <span className="text-lg sm:text-xl md:text-2xl leading-none select-none">🔇</span>
+            <>
+              <span className="text-lg sm:text-xl md:text-2xl leading-none select-none">🔇</span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 animate-speaker-sheen"
+              />
+            </>
           ) : (
             <SoundWaveIcon isAnimated={isPlaying} className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7" />
           )}

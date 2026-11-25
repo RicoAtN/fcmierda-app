@@ -2,13 +2,11 @@
 
 import React, { useEffect, useState, useMemo, useRef } from "react";
 import Image from "next/image";
-import { Roboto_Slab, Montserrat } from "next/font/google";
+import { robotoSlab, montserrat } from "@/lib/fonts";
 import Menu from "@/components/Menu";
 import Footer from "@/components/Footer";
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700", "800", "900"] });
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 export type DBPlayerWithStats = {
   player_id: string;

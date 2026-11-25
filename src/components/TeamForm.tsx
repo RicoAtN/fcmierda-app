@@ -1,9 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Roboto_Slab } from "next/font/google";
+import { robotoSlab } from "@/lib/fonts";
 import Link from "next/link";
 
-const robotoSlab = Roboto_Slab({ subsets: ["latin"], weight: ["700"] });
 
 type Props = { teamId: string | number; className?: string };
 
