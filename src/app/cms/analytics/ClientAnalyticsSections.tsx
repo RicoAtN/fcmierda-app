@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { robotoSlab } from "@/lib/fonts";
 import Link from "next/link";
 import ClientActivityLogs from "./ClientActivityLogs";
+import ClientCloudResources from "./ClientCloudResources";
 import { CmsActivityLog } from "@/lib/cms-logger";
 import {
   TrafficAnalyticsSummary,
   TrafficPeriodData,
 } from "@/lib/traffic-analytics";
+import type { PlatformResourcesSummary } from "@/lib/platform-resources";
 
 
 type AdminUser = {
@@ -136,10 +138,13 @@ interface ClientAnalyticsSectionsProps {
   metrics: SystemMetrics;
   activityLogs: CmsActivityLog[];
   trafficData: TrafficAnalyticsSummary;
+  platformResources: PlatformResourcesSummary;
 }
 
-type AnalyticsTab = "traffic" | "notifications" | "logs";
+type AnalyticsTab = "traffic" | "notifications" | "logs" | "resources";
 type TimeFilter = "today" | "7d" | "30d" | "all";
+
+const TAB_ORDER: AnalyticsTab[] = ["traffic", "notifications", "logs", "resources"];
 
 export default function ClientAnalyticsSections({
   admins,
@@ -149,9 +154,48 @@ export default function ClientAnalyticsSections({
   metrics,
   activityLogs,
   trafficData,
+  platformResources,
 }: ClientAnalyticsSectionsProps) {
   const [activeTab, setActiveTab] = useState<AnalyticsTab>("traffic");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("7d");
+  const tabRefs = useRef<Record<AnalyticsTab, HTMLButtonElement | null>>({
+    traffic: null,
+    notifications: null,
+    logs: null,
+    resources: null,
+  });
+
+  const selectTab = (tab: AnalyticsTab, shouldFocus = false) => {
+    setActiveTab(tab);
+    const el = tabRefs.current[tab];
+    if (el) {
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (shouldFocus) el.focus();
+    }
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, current: AnalyticsTab) => {
+    const idx = TAB_ORDER.indexOf(current);
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      selectTab(TAB_ORDER[(idx + 1) % TAB_ORDER.length], true);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      selectTab(TAB_ORDER[(idx - 1 + TAB_ORDER.length) % TAB_ORDER.length], true);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      selectTab(TAB_ORDER[0], true);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      selectTab(TAB_ORDER[TAB_ORDER.length - 1], true);
+    }
+  };
+
+  const maxCloudUsagePct = Math.max(
+    ...platformResources.neon.metrics.map((m) => m.percentage),
+    ...platformResources.vercel.metrics.map((m) => m.percentage),
+    0
+  );
 
   // Select traffic data based on active period filter
   const currentPeriodData: TrafficPeriodData =
@@ -173,13 +217,25 @@ export default function ClientAnalyticsSections({
     <div className="w-full max-w-5xl flex flex-col gap-6">
       {/* Primary Tab Navigation Capsule */}
       <div className="w-full flex items-center justify-center">
-        <div className="inline-flex p-1.5 rounded-2xl bg-gray-950/90 border border-gray-800 shadow-xl backdrop-blur-md max-w-full overflow-x-auto gap-1">
+        <div
+          role="tablist"
+          aria-label="Analytics secties"
+          className="flex p-1.5 rounded-2xl bg-gray-950/90 border border-gray-800 shadow-xl backdrop-blur-md max-w-full overflow-x-auto custom-scrollbar gap-1"
+        >
           <button
+            ref={(el) => {
+              tabRefs.current.traffic = el;
+            }}
+            id="tab-traffic"
+            role="tab"
             type="button"
-            onClick={() => setActiveTab("traffic")}
-            className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer whitespace-nowrap ${
+            aria-selected={activeTab === "traffic"}
+            tabIndex={activeTab === "traffic" ? 0 : -1}
+            onClick={() => selectTab("traffic")}
+            onKeyDown={(e) => handleTabKeyDown(e, "traffic")}
+            className={`analytics-tab flex-none flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === "traffic"
-                ? "bg-emerald-600 text-white shadow-lg shadow-emerald-950/60 ring-1 ring-emerald-400"
+                ? "bg-emerald-600 text-white shadow-lg shadow-emerald-950/60"
                 : "text-gray-400 hover:text-white hover:bg-gray-900/60"
             }`}
           >
@@ -193,11 +249,19 @@ export default function ClientAnalyticsSections({
           </button>
 
           <button
+            ref={(el) => {
+              tabRefs.current.notifications = el;
+            }}
+            id="tab-notifications"
+            role="tab"
             type="button"
-            onClick={() => setActiveTab("notifications")}
-            className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer whitespace-nowrap ${
+            aria-selected={activeTab === "notifications"}
+            tabIndex={activeTab === "notifications" ? 0 : -1}
+            onClick={() => selectTab("notifications")}
+            onKeyDown={(e) => handleTabKeyDown(e, "notifications")}
+            className={`analytics-tab flex-none flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === "notifications"
-                ? "bg-amber-600 text-white shadow-lg shadow-amber-950/60 ring-1 ring-amber-400"
+                ? "bg-amber-600 text-white shadow-lg shadow-amber-950/60"
                 : "text-gray-400 hover:text-white hover:bg-gray-900/60"
             }`}
           >
@@ -209,11 +273,19 @@ export default function ClientAnalyticsSections({
           </button>
 
           <button
+            ref={(el) => {
+              tabRefs.current.logs = el;
+            }}
+            id="tab-logs"
+            role="tab"
             type="button"
-            onClick={() => setActiveTab("logs")}
-            className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer whitespace-nowrap ${
+            aria-selected={activeTab === "logs"}
+            tabIndex={activeTab === "logs" ? 0 : -1}
+            onClick={() => selectTab("logs")}
+            onKeyDown={(e) => handleTabKeyDown(e, "logs")}
+            className={`analytics-tab flex-none flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === "logs"
-                ? "bg-purple-600 text-white shadow-lg shadow-purple-950/60 ring-1 ring-purple-400"
+                ? "bg-purple-600 text-white shadow-lg shadow-purple-950/60"
                 : "text-gray-400 hover:text-white hover:bg-gray-900/60"
             }`}
           >
@@ -223,6 +295,30 @@ export default function ClientAnalyticsSections({
               {activityLogs.length}
             </span>
           </button>
+
+          <button
+            ref={(el) => {
+              tabRefs.current.resources = el;
+            }}
+            id="tab-resources"
+            role="tab"
+            type="button"
+            aria-selected={activeTab === "resources"}
+            tabIndex={activeTab === "resources" ? 0 : -1}
+            onClick={() => selectTab("resources")}
+            onKeyDown={(e) => handleTabKeyDown(e, "resources")}
+            className={`analytics-tab flex-none flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
+              activeTab === "resources"
+                ? "bg-cyan-600 text-white shadow-lg shadow-cyan-950/60"
+                : "text-gray-400 hover:text-white hover:bg-gray-900/60"
+            }`}
+          >
+            <span className="text-base">☁️</span>
+            <span>Cloud &amp; Resources</span>
+            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-black/40 text-[10px] font-mono text-cyan-200">
+              {maxCloudUsagePct.toFixed(0)}%
+            </span>
+          </button>
         </div>
       </div>
 
@@ -230,7 +326,7 @@ export default function ClientAnalyticsSections({
       {/* TAB 1: WEBSITE BEZOEKERS & VERKEER                                        */}
       {/* ========================================================================= */}
       {activeTab === "traffic" && (
-        <div className="w-full flex flex-col gap-6 animate-fade-in">
+        <div role="tabpanel" aria-labelledby="tab-traffic" className="w-full flex flex-col gap-6 animate-fade-in">
           {/* Subheader & Time Horizon Filters */}
           <div className="p-4 sm:p-5 rounded-2xl bg-gray-950/80 border border-gray-800 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
@@ -569,7 +665,7 @@ export default function ClientAnalyticsSections({
       {/* TAB 2: PUSH NOTIFICATIES & ABONNEES                                       */}
       {/* ========================================================================= */}
       {activeTab === "notifications" && (
-        <div className="w-full flex flex-col gap-6 animate-fade-in">
+        <div role="tabpanel" aria-labelledby="tab-notifications" className="w-full flex flex-col gap-6 animate-fade-in">
           {/* Header Card */}
           <div className="p-4 sm:p-5 rounded-2xl bg-gray-950/80 border border-gray-800 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
@@ -776,7 +872,7 @@ export default function ClientAnalyticsSections({
       {/* TAB 3: CMS AUDIT LOGS & BEHEERDERS                                        */}
       {/* ========================================================================= */}
       {activeTab === "logs" && (
-        <div className="w-full flex flex-col gap-6 animate-fade-in">
+        <div role="tabpanel" aria-labelledby="tab-logs" className="w-full flex flex-col gap-6 animate-fade-in">
           {/* Header Card */}
           <div className="p-4 sm:p-5 rounded-2xl bg-gray-950/80 border border-gray-800 shadow-xl">
             <h2 className={`text-lg sm:text-xl font-bold text-white ${robotoSlab.className}`}>
@@ -923,6 +1019,15 @@ export default function ClientAnalyticsSections({
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 4: CLOUD & RESOURCES (NEON POSTGRESQL & VERCEL)                       */}
+      {/* ========================================================================= */}
+      {activeTab === "resources" && (
+        <div role="tabpanel" aria-labelledby="tab-resources" className="w-full">
+          <ClientCloudResources initialResources={platformResources} />
         </div>
       )}
     </div>

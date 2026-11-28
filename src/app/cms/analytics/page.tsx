@@ -5,6 +5,7 @@ import Link from "next/link";
 import { sql } from "@/lib/db";
 import { getCmsActivityLogs, CmsActivityLog } from "@/lib/cms-logger";
 import { getTrafficAnalytics, TrafficAnalyticsSummary } from "@/lib/traffic-analytics";
+import { getPlatformResources } from "@/lib/platform-resources";
 import ClientAnalyticsSections from "./ClientAnalyticsSections";
 
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
@@ -157,8 +158,11 @@ async function getAnalyticsData() {
 }
 
 export default async function AnalyticsPage() {
-  const [{ admins, pushTotal, deviceBreakdown, recentSubs, metrics, activityLogs, isDbError }, trafficData] =
-    await Promise.all([getAnalyticsData(), getTrafficAnalytics()]);
+  const [
+    { admins, pushTotal, deviceBreakdown, recentSubs, metrics, activityLogs, isDbError },
+    trafficData,
+    platformResources,
+  ] = await Promise.all([getAnalyticsData(), getTrafficAnalytics(), getPlatformResources()]);
 
   return (
     <div className={`relative min-h-screen flex flex-col items-center bg-gray-900 text-white overflow-x-hidden ${montserrat.className}`}>
@@ -199,7 +203,7 @@ export default async function AnalyticsPage() {
           </div>
         )}
 
-        {/* Interactive 3-Tab Analytics Dashboard */}
+        {/* Interactive 4-Tab Analytics Dashboard */}
         <ClientAnalyticsSections
           admins={admins}
           pushTotal={pushTotal}
@@ -208,6 +212,7 @@ export default async function AnalyticsPage() {
           metrics={metrics}
           activityLogs={activityLogs}
           trafficData={trafficData}
+          platformResources={platformResources}
         />
       </main>
 
