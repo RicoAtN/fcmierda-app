@@ -96,6 +96,7 @@ export default function PostMatchResultPage() {
   const [matchSummary, setMatchSummary] = useState("");
   const [notifyUsers, setNotifyUsers] = useState(false);
   const [customNotificationText, setCustomNotificationText] = useState("");
+  const [resetNextGameToTbd, setResetNextGameToTbd] = useState(true);
   const [goalScorers, setGoalScorers] = useState<
     { scorer: string; assist: string; goalNumber: string }[]
   >([{ scorer: "", assist: "", goalNumber: "" }]);
@@ -205,7 +206,7 @@ export default function PostMatchResultPage() {
   // Fetch last match info from next-game DB
   useEffect(() => {
     let isMounted = true;
-    fetch(`/api/next-game?_t=${Date.now()}`, { cache: "no-store" })
+    fetch(`/api/next-game?fresh=1`, { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (!isMounted) return;
@@ -421,6 +422,7 @@ export default function PostMatchResultPage() {
           goalScorers: filteredGoalScorers,
           match_summary: matchSummary,
           matchSummary,
+          resetNextGameToTbd,
           timestamp
         }),
       });
@@ -435,6 +437,18 @@ export default function PostMatchResultPage() {
       if (data.success === false) {
         setStatus(data.error ? `Error: ${data.error}` : "Failed to save match result");
         return;
+      }
+
+      if (resetNextGameToTbd) {
+        try {
+          sessionStorage.removeItem("fcmierda_upcoming_match_cache");
+          sessionStorage.removeItem("fcmierda_nextgame_cache");
+          sessionStorage.removeItem("fcmierda_attendance_cache");
+          localStorage.removeItem("fcmierda_nextgame_cache");
+          localStorage.removeItem("fcmierda_attendance_cache");
+        } catch {
+          // ignore
+        }
       }
 
       const newMatchId = data.id;
@@ -1120,6 +1134,28 @@ export default function PostMatchResultPage() {
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Auto-reset upcoming fixture to TBD */}
+            <div className="p-3.5 sm:p-4 bg-amber-950/25 border border-amber-500/35 rounded-xl flex items-start gap-3">
+              <input
+                type="checkbox"
+                id="resetNextGameToTbd"
+                checked={resetNextGameToTbd}
+                onChange={(e) => setResetNextGameToTbd(e.target.checked)}
+                className="mt-0.5 w-4 h-4 text-amber-500 bg-black border-gray-700 rounded focus:ring-amber-500 cursor-pointer accent-amber-500"
+              />
+              <div>
+                <label
+                  htmlFor="resetNextGameToTbd"
+                  className="text-xs sm:text-sm font-bold text-amber-300 cursor-pointer select-none flex items-center gap-1.5"
+                >
+                  <span>⏳</span> Zet volgende wedstrijd automatisch op TBD (tegenstander, datum &amp; tijd onbekend)
+                </label>
+                <p className="text-[11px] sm:text-xs text-gray-300/90 mt-0.5 leading-relaxed">
+                  Na het opslaan wordt de aankomende wedstrijd direct gereset naar <strong>TBD</strong> en wordt de spelersbeschikbaarheid opgeschoond (langdurig afwezigen blijven actief).
+                </p>
+              </div>
             </div>
 
             {/* Save & Status Bar */}

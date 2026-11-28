@@ -3,7 +3,11 @@
 import React, { useState, useEffect } from "react";
 import { syncPushSubscription, getActualPushSubscription } from "@/lib/push-sync";
 
-export default function OpponentNotificationPrompt() {
+export default function OpponentNotificationPrompt({
+  isSchedulePending = false,
+}: {
+  isSchedulePending?: boolean;
+}) {
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -81,7 +85,11 @@ export default function OpponentNotificationPrompt() {
     return (
       <div className="w-full flex flex-wrap items-center justify-center gap-1.5 py-2 px-4 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-[11px] sm:text-xs text-center shadow-inner">
         <span className="text-emerald-400 font-bold shrink-0">✓ You will get a notification</span>
-        <span className="text-gray-300">the moment our opponent is announced.</span>
+        <span className="text-gray-300">
+          {isSchedulePending
+            ? "the moment the next match details are announced."
+            : "the moment our opponent is announced."}
+        </span>
       </div>
     );
   }
@@ -94,7 +102,9 @@ export default function OpponentNotificationPrompt() {
           <span className="font-bold text-amber-300 text-xs sm:text-sm">Stay tuned!</span>
         </div>
         <span className="text-[11px] sm:text-xs text-gray-300 max-w-md">
-          Set notifications to be alerted the moment our opponent is announced.
+          {isSchedulePending
+            ? "Set notifications to be alerted the moment the next match details are announced."
+            : "Set notifications to be alerted the moment our opponent is announced."}
         </span>
       </div>
       <button

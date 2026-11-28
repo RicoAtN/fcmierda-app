@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 import { logCmsActivity } from "@/lib/cms-logger";
+import { toLongTermAttendanceValue } from "@/lib/long-term-status";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,6 +55,47 @@ export async function POST(req: NextRequest) {
       RETURNING id
     `;
     const newId = rows[0]?.id;
+
+    // Automatically reset the upcoming fixture to TBD (opponent, date & kickoff unknown) after posting a new result
+    const shouldResetNextGame = body.resetNextGameToTbd !== false;
+    if (shouldResetNextGame) {
+      try {
+        const ltRows = (await sql`
+          SELECT player_name, long_term_status
+          FROM player_statistics
+          WHERE long_term_status IS NOT NULL AND TRIM(long_term_status) != '';
+        `.catch(() => [])) as { player_name: string; long_term_status: string }[];
+
+        const resetAttendance: Record<string, string> = {};
+        for (const r of ltRows) {
+          const cleanName = String(r.player_name || "").replace(/^\s*#?\d+\.?\s*/, "").trim();
+          const ltVal = toLongTermAttendanceValue(r.long_term_status);
+          if (cleanName && ltVal) {
+            resetAttendance[cleanName] = ltVal;
+          }
+        }
+
+        await sql`
+          WITH latest AS (
+            SELECT id
+            FROM next_game
+            ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST, id DESC
+            LIMIT 1
+          )
+          UPDATE next_game
+          SET
+            date = 'TBD',
+            kickoff = 'TBD',
+            opponent = 'To be announced soon',
+            note = '',
+            attendance = ${JSON.stringify(resetAttendance)}::jsonb,
+            updated_at = NOW()
+          WHERE id IN (SELECT id FROM latest);
+        `;
+      } catch (resetErr) {
+        console.warn("Notice: could not auto-reset next_game to TBD after match result:", resetErr);
+      }
+    }
 
     // Log Activity
     const goalsFc = body.goalsFCMierda ?? body.goals_fcmierda ?? 0;

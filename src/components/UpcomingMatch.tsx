@@ -38,25 +38,36 @@ export default function UpcomingMatch() {
           return;
         }
         
-        let formattedDate = data.date || "TBD";
-        if (data.date) {
+        const isTbdVal = (v?: string) => {
+          const c = (v || "").trim().toLowerCase();
+          return !c || c === "-" || c === "tbd" || c === "tba" || c === "unknown" || c === "to be announced" || c === "to be announced soon";
+        };
+
+        let formattedDate = "Date TBD";
+        if (!isTbdVal(data.date)) {
           try {
-            const d = new Date(data.date);
+            const parts = String(data.date).trim().split("-");
+            const d =
+              parts.length === 3 && parts[0].length === 4
+                ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0)
+                : new Date(data.date);
             if (!isNaN(d.getTime())) {
               formattedDate = d.toLocaleDateString("en-US", {
                 weekday: "long",
                 month: "long",
                 day: "numeric",
-                year: "numeric"
+                year: "numeric",
               });
+            } else {
+              formattedDate = data.date;
             }
-          } catch (e) {}
+          } catch {}
         }
 
         const matchData = {
-          opponent: data.opponent || "TBD",
+          opponent: isTbdVal(data.opponent) ? "TBD" : data.opponent,
           date: formattedDate,
-          time: data.kickoff || "TBD",
+          time: isTbdVal(data.kickoff) ? "Time TBD" : data.kickoff,
           location: data.location || "Alexandria 66 Rotterdam",
         };
 
@@ -152,6 +163,11 @@ export default function UpcomingMatch() {
             The upcoming match is <br />
             <span className="font-bold text-yellow-400">To be announced soon</span>
           </p>
+          {(nextGame.date !== "Date TBD" || nextGame.time !== "Time TBD") && (
+            <p className="text-white/80 text-xs font-semibold mt-1.5">
+              {nextGame.date} • {nextGame.time}
+            </p>
+          )}
         </>
       ) : (
         <>

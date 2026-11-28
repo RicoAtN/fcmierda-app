@@ -220,7 +220,7 @@ export default function ClientAnalyticsSections({
         <div
           role="tablist"
           aria-label="Analytics secties"
-          className="flex p-1.5 rounded-2xl bg-gray-950/90 border border-gray-800 shadow-xl backdrop-blur-md max-w-full overflow-x-auto custom-scrollbar gap-1"
+          className="flex p-1 rounded-2xl bg-gray-950/90 border border-gray-800 shadow-xl backdrop-blur-md max-w-full overflow-x-auto hide-scrollbar gap-1"
         >
           <button
             ref={(el) => {
@@ -233,16 +233,16 @@ export default function ClientAnalyticsSections({
             tabIndex={activeTab === "traffic" ? 0 : -1}
             onClick={() => selectTab("traffic")}
             onKeyDown={(e) => handleTabKeyDown(e, "traffic")}
-            className={`analytics-tab flex-none flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
+            className={`analytics-tab flex-none flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === "traffic"
                 ? "bg-emerald-600 text-white shadow-lg shadow-emerald-950/60"
                 : "text-gray-400 hover:text-white hover:bg-gray-900/60"
             }`}
           >
-            <span className="text-base">📈</span>
+            <span className="text-sm">📈</span>
             <span>Website Bezoekers</span>
             {currentPeriodData.totalViews > 0 && (
-              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-black/40 text-[10px] font-mono text-emerald-200">
+              <span className="px-1.5 py-0.5 rounded-full bg-black/40 text-[10px] font-mono text-emerald-200">
                 {currentPeriodData.totalViews}
               </span>
             )}
@@ -259,15 +259,15 @@ export default function ClientAnalyticsSections({
             tabIndex={activeTab === "notifications" ? 0 : -1}
             onClick={() => selectTab("notifications")}
             onKeyDown={(e) => handleTabKeyDown(e, "notifications")}
-            className={`analytics-tab flex-none flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
+            className={`analytics-tab flex-none flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === "notifications"
                 ? "bg-amber-600 text-white shadow-lg shadow-amber-950/60"
                 : "text-gray-400 hover:text-white hover:bg-gray-900/60"
             }`}
           >
-            <span className="text-base">🔔</span>
+            <span className="text-sm">🔔</span>
             <span>Notificaties &amp; Abonnees</span>
-            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-black/40 text-[10px] font-mono text-amber-200">
+            <span className="px-1.5 py-0.5 rounded-full bg-black/40 text-[10px] font-mono text-amber-200">
               {pushTotal}
             </span>
           </button>
@@ -283,15 +283,15 @@ export default function ClientAnalyticsSections({
             tabIndex={activeTab === "logs" ? 0 : -1}
             onClick={() => selectTab("logs")}
             onKeyDown={(e) => handleTabKeyDown(e, "logs")}
-            className={`analytics-tab flex-none flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
+            className={`analytics-tab flex-none flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === "logs"
                 ? "bg-purple-600 text-white shadow-lg shadow-purple-950/60"
                 : "text-gray-400 hover:text-white hover:bg-gray-900/60"
             }`}
           >
-            <span className="text-base">📜</span>
+            <span className="text-sm">📜</span>
             <span>CMS Logs &amp; Admins</span>
-            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-black/40 text-[10px] font-mono text-purple-200">
+            <span className="px-1.5 py-0.5 rounded-full bg-black/40 text-[10px] font-mono text-purple-200">
               {activityLogs.length}
             </span>
           </button>
@@ -307,15 +307,15 @@ export default function ClientAnalyticsSections({
             tabIndex={activeTab === "resources" ? 0 : -1}
             onClick={() => selectTab("resources")}
             onKeyDown={(e) => handleTabKeyDown(e, "resources")}
-            className={`analytics-tab flex-none flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
+            className={`analytics-tab flex-none flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === "resources"
                 ? "bg-cyan-600 text-white shadow-lg shadow-cyan-950/60"
                 : "text-gray-400 hover:text-white hover:bg-gray-900/60"
             }`}
           >
-            <span className="text-base">☁️</span>
+            <span className="text-sm">☁️</span>
             <span>Cloud &amp; Resources</span>
-            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-black/40 text-[10px] font-mono text-cyan-200">
+            <span className="px-1.5 py-0.5 rounded-full bg-black/40 text-[10px] font-mono text-cyan-200">
               {maxCloudUsagePct.toFixed(0)}%
             </span>
           </button>

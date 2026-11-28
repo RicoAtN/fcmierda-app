@@ -26,14 +26,29 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 
+function isTbdText(val?: string | null): boolean {
+  if (!val) return true;
+  const clean = val.trim().toLowerCase();
+  return (
+    clean === "" ||
+    clean === "-" ||
+    clean === "tbd" ||
+    clean === "tba" ||
+    clean === "unknown" ||
+    clean === "to be announced" ||
+    clean === "to be announced soon"
+  );
+}
+
 // Helper to format date with Weekday and structured components (timezone-safe)
 function formatMatchDate(dateStr: string) {
-  if (!dateStr || dateStr === "-") {
+  if (isTbdText(dateStr)) {
     return {
-      weekday: "Matchday",
+      weekday: "Schedule Pending",
       dateFormatted: "Date to be announced",
       fullDate: "Date to be announced",
       raw: dateStr,
+      isTbd: true,
     };
   }
 
@@ -70,6 +85,7 @@ function formatMatchDate(dateStr: string) {
         dateFormatted: dateStr,
         fullDate: dateStr,
         raw: dateStr,
+        isTbd: false,
       };
     }
   }
@@ -85,12 +101,13 @@ function formatMatchDate(dateStr: string) {
     dateFormatted,
     fullDate: `${weekday}, ${dateFormatted}`,
     raw: dateStr,
+    isTbd: false,
   };
 }
 
 // Helper to calculate gathering time (30 min before kickoff)
 function getGatheringTime(kickoff: string) {
-  if (!kickoff || !/^\d{1,2}:\d{2}$/.test(kickoff.trim())) return "-";
+  if (isTbdText(kickoff) || !/^\d{1,2}:\d{2}$/.test(kickoff.trim())) return "TBD";
   const [h, m] = kickoff.trim().split(":").map(Number);
   let gh = h,
     gm = m - 30;
@@ -439,13 +456,10 @@ export default async function FixturesPage() {
     note: nextGame.note || "-",
   };
 
-  const isOpponentTBD =
-    !safeGame.opponent ||
-    safeGame.opponent === "-" ||
-    safeGame.opponent.toLowerCase() === "to be announced soon" ||
-    safeGame.opponent.toLowerCase() === "tbd" ||
-    safeGame.opponent.toLowerCase() === "tba" ||
-    safeGame.opponent.toLowerCase() === "unknown";
+  const isOpponentTBD = isTbdText(safeGame.opponent);
+  const isDateTBD = isTbdText(safeGame.date);
+  const isKickoffTBD = isTbdText(safeGame.kickoff);
+  const isAnyScheduleTBD = isOpponentTBD || isDateTBD || isKickoffTBD;
 
   const [competitionInfo, historicMatches] = await Promise.all([
     getCompetitionDetails(safeGame.competition),
@@ -553,10 +567,18 @@ export default async function FixturesPage() {
 
             {/* 1. Top Header: Stacked Match Date */}
             <div className="flex flex-col items-center justify-center pb-2 border-b border-gray-800/80 w-full text-center">
-              <span className="text-emerald-400 font-extrabold text-xs sm:text-sm tracking-wide uppercase">
+              <span
+                className={`font-extrabold text-xs sm:text-sm tracking-wide uppercase ${
+                  isDateTBD ? "text-amber-400" : "text-emerald-400"
+                }`}
+              >
                 {matchDate.weekday}
               </span>
-              <span className="text-white font-bold text-sm sm:text-base md:text-lg tracking-tight">
+              <span
+                className={`font-bold text-sm sm:text-base md:text-lg tracking-tight ${
+                  isDateTBD ? "text-amber-200" : "text-white"
+                }`}
+              >
                 {matchDate.dateFormatted}
               </span>
             </div>
@@ -586,12 +608,20 @@ export default async function FixturesPage() {
                 <div className="text-[10px] sm:text-xs md:text-sm font-bold uppercase tracking-widest text-emerald-400 mb-0.5">
                   Kick-Off
                 </div>
-                <div className={`text-2xl sm:text-4xl md:text-5xl font-black text-white tracking-tight font-mono drop-shadow-[0_2px_12px_rgba(255,255,255,0.2)] ${robotoSlab.className}`}>
-                  {safeGame.kickoff}
+                <div
+                  className={`text-2xl sm:text-4xl md:text-5xl font-black tracking-tight font-mono drop-shadow-[0_2px_12px_rgba(255,255,255,0.2)] ${
+                    isKickoffTBD ? "text-amber-300" : "text-white"
+                  } ${robotoSlab.className}`}
+                >
+                  {isKickoffTBD ? "TBD" : safeGame.kickoff}
                 </div>
                 <div className="inline-flex items-center justify-center gap-1 px-2 py-0.5 sm:px-3 sm:py-1 rounded-full bg-gray-900/90 border border-gray-700/70 text-[9px] sm:text-xs md:text-sm font-medium text-gray-200 shadow-md mt-1.5 sm:mt-2.5 whitespace-nowrap shrink-0 max-w-full backdrop-blur-sm">
                   <span className="text-gray-300 whitespace-nowrap">Gathering:</span>
-                  <strong className="font-mono text-emerald-300 font-bold text-[9px] sm:text-xs md:text-sm whitespace-nowrap">
+                  <strong
+                    className={`font-mono font-bold text-[9px] sm:text-xs md:text-sm whitespace-nowrap ${
+                      isKickoffTBD ? "text-amber-300" : "text-emerald-300"
+                    }`}
+                  >
                     {gatheringTime}
                   </strong>
                 </div>
@@ -700,10 +730,10 @@ export default async function FixturesPage() {
 
             </div>
 
-            {/* Notification alert directly inside tile when opponent is TBD */}
-            {isOpponentTBD && (
+            {/* Notification alert directly inside tile when opponent, date, or time is TBD */}
+            {isAnyScheduleTBD && (
               <div className="pt-1 w-full">
-                <OpponentNotificationPrompt />
+                <OpponentNotificationPrompt isSchedulePending={isDateTBD || isKickoffTBD} />
               </div>
             )}
 

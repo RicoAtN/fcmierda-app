@@ -46,10 +46,26 @@ const playersData = players.map((raw) => {
   return { raw, number, name, key };
 });
 
+// Helper to detect TBD / unknown placeholder values
+function isTbdValue(val?: string | null): boolean {
+  if (!val) return true;
+  const clean = val.trim().toLowerCase();
+  return (
+    clean === "" ||
+    clean === "-" ||
+    clean === "tbd" ||
+    clean === "tba" ||
+    clean === "unknown" ||
+    clean === "to be announced" ||
+    clean === "to be announced soon"
+  );
+}
+
 // Helper to format date into "30 August"
 function formatDayMonth(dateStr?: string): string {
-  if (!dateStr) return "";
-  const parts = dateStr.split("-");
+  if (isTbdValue(dateStr)) return "";
+  const safe = String(dateStr).trim();
+  const parts = safe.split("-");
   if (parts.length === 3) {
     const year = parseInt(parts[0], 10);
     const month = parseInt(parts[1], 10) - 1;
@@ -59,11 +75,11 @@ function formatDayMonth(dateStr?: string): string {
       return d.toLocaleDateString("en-US", { day: "numeric", month: "long" });
     }
   }
-  const d = new Date(dateStr);
+  const d = new Date(safe);
   if (!isNaN(d.getTime())) {
     return d.toLocaleDateString("en-US", { day: "numeric", month: "long" });
   }
-  return dateStr;
+  return safe;
 }
 
 type CompetitionRow = { competition_id: string; competition_name: string; opponents: string[]; league_link?: string | null };
@@ -83,6 +99,8 @@ export default function NextGameDetailsPage() {
   const [status, setStatus] = useState("");
   const [currentAttendance, setCurrentAttendance] = useState<Record<string, string>>({});
   const [toBeAnnounced, setToBeAnnounced] = useState(false);
+  const [dateUnknown, setDateUnknown] = useState(false);
+  const [kickoffUnknown, setKickoffUnknown] = useState(false);
   const [resetAttendance, setResetAttendance] = useState(false);
   const [notifyUsers, setNotifyUsers] = useState(false);
   const [customNotificationText, setCustomNotificationText] = useState("");
@@ -98,23 +116,21 @@ export default function NextGameDetailsPage() {
           setDbError(true);
         }
         setCurrentAttendance(data.attendance || {});
-        const opp = data.opponent || "";
-        const isTbd =
-          !opp ||
-          opp === "To be announced soon" ||
-          opp === "TBD" ||
-          opp === "TBA" ||
-          opp === "-";
+        const oppTbd = isTbdValue(data.opponent);
+        const dTbd = isTbdValue(data.date);
+        const kTbd = isTbdValue(data.kickoff);
 
         setForm({
-          date: data.date || "",
-          kickoff: data.kickoff || "",
-          opponent: isTbd ? "" : opp,
+          date: dTbd ? "" : data.date,
+          kickoff: kTbd ? "" : data.kickoff,
+          opponent: oppTbd ? "" : data.opponent,
           location: data.location || "Alexandria 66 Rotterdam",
           competition: data.competition || "",
           note: data.note || "",
         });
-        setToBeAnnounced(isTbd);
+        setToBeAnnounced(oppTbd);
+        setDateUnknown(dTbd);
+        setKickoffUnknown(kTbd);
       })
       .catch((e) => {
         console.warn("Failed to fetch next game:", e);
@@ -163,8 +179,12 @@ export default function NextGameDetailsPage() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!form.kickoff) {
-      setStatus("⚠️ Please select a kick-off time.");
+    if (!dateUnknown && !form.date.trim()) {
+      setStatus("⚠️ Please select a match date or enable 'Date Unknown (TBD)'.");
+      return;
+    }
+    if (!kickoffUnknown && !form.kickoff.trim()) {
+      setStatus("⚠️ Please select a kick-off time or enable 'Time Unknown (TBD)'.");
       return;
     }
     if (!toBeAnnounced && !form.opponent.trim()) {
@@ -194,6 +214,8 @@ export default function NextGameDetailsPage() {
       );
     }
 
+    const finalDate = dateUnknown ? "TBD" : form.date;
+    const finalKickoff = kickoffUnknown ? "TBD" : form.kickoff;
     const finalOpponent = toBeAnnounced ? "To be announced soon" : form.opponent;
 
     try {
@@ -203,6 +225,8 @@ export default function NextGameDetailsPage() {
         // Only game details here; PlayerAttendance handles availability separately
         body: JSON.stringify({
           ...form,
+          date: finalDate,
+          kickoff: finalKickoff,
           opponent: finalOpponent,
           attendance: finalAttendance,
           resetAttendance,
@@ -222,11 +246,18 @@ export default function NextGameDetailsPage() {
 
       if (notifyUsers) {
         setStatus("Saved match! Sending notifications to subscribers...");
-        const formattedDayMonth = formatDayMonth(form.date);
+        const formattedDayMonth = dateUnknown ? "" : formatDayMonth(finalDate);
         const autoTitle = toBeAnnounced
-          ? "Next match update - Opponent Pending (TBD)"
+          ? "Next match update - Schedule Pending (TBD)"
           : `Next match update - against ${finalOpponent}`;
-        const schedulePrefix = `${formattedDayMonth ? formattedDayMonth : "Match schedule"}${form.kickoff ? ` at ${form.kickoff}` : ""}.`;
+        const schedulePrefix =
+          !dateUnknown && !kickoffUnknown
+            ? `${formattedDayMonth || "Match schedule"} at ${finalKickoff}.`
+            : !dateUnknown
+            ? `${formattedDayMonth || "Match schedule"} (kick-off time TBD).`
+            : !kickoffUnknown
+            ? `Date TBD (kick-off at ${finalKickoff}).`
+            : "Match date & kick-off time TBD.";
         const defaultSuffix = "Check out the latest match details and player availability!";
         const fullNotificationBody = customNotificationText.trim()
           ? `${schedulePrefix} ${customNotificationText.trim()}`
@@ -242,8 +273,8 @@ export default function NextGameDetailsPage() {
               body: fullNotificationBody,
               nextGameData: {
                 opponent: finalOpponent,
-                date: form.date,
-                kickoff: form.kickoff,
+                date: finalDate,
+                kickoff: finalKickoff,
                 note: form.note,
                 competition: form.competition,
               },
@@ -282,10 +313,27 @@ export default function NextGameDetailsPage() {
       competition: competitions.length > 0 ? competitions[0].competition_name : prev.competition,
       note: "",
     }));
-  setToBeAnnounced(false);
+    setToBeAnnounced(false);
+    setDateUnknown(false);
+    setKickoffUnknown(false);
     setStatus("");
     setCurrentAttendance({});
     setResetAttendance(true);
+  }
+
+  function handleSetAllTbd() {
+    setForm((prev) => ({
+      ...prev,
+      date: "",
+      kickoff: "",
+      opponent: "",
+      note: "",
+    }));
+    setToBeAnnounced(true);
+    setDateUnknown(true);
+    setKickoffUnknown(true);
+    setResetAttendance(true);
+    setStatus("⏳ Opponent, date & kickoff time set to TBD. Click Save to publish.");
   }
 
   return (
@@ -332,50 +380,125 @@ export default function NextGameDetailsPage() {
           <div className="mb-6 p-4 rounded-xl bg-gray-900/80 border border-gray-800/80 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div>
               <p className="text-xs text-gray-300 font-medium text-center sm:text-left">
-                Starting a new fixture round? Clear existing fields before filling new match details.
+                Starting a new fixture round? Clear fields or set everything to TBD while waiting for the schedule.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleClear}
-              className="px-3.5 py-1.5 rounded-lg bg-red-950/80 hover:bg-red-900 border border-red-800/80 text-red-300 hover:text-white font-semibold text-xs transition-all cursor-pointer whitespace-nowrap"
-            >
-              🧹 Clear All Fields
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleSetAllTbd}
+                className="px-3.5 py-1.5 rounded-lg bg-amber-950/80 hover:bg-amber-900 border border-amber-600/60 text-amber-200 hover:text-white font-semibold text-xs transition-all cursor-pointer whitespace-nowrap"
+              >
+                ⏳ Set All to TBD
+              </button>
+              <button
+                type="button"
+                onClick={handleClear}
+                className="px-3.5 py-1.5 rounded-lg bg-red-950/80 hover:bg-red-900 border border-red-800/80 text-red-300 hover:text-white font-semibold text-xs transition-all cursor-pointer whitespace-nowrap"
+              >
+                🧹 Clear All Fields
+              </button>
+            </div>
           </div>
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-5 text-left">
             {/* Match Date */}
             <div>
-              <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1.5">
-                Match Date <span className="text-emerald-400">*</span>
-              </label>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <input
-                  type="date"
-                  name="date"
-                  value={form.date}
-                  onChange={handleChange}
-                  className="w-full sm:w-auto flex-1 rounded-xl border border-gray-700 bg-black/60 px-4 py-2.5 text-sm text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 outline-none transition-all"
-                  required
-                />
-                {form.date && (
-                  <div className="px-3.5 py-2.5 rounded-xl bg-emerald-950/40 border border-emerald-800/40 text-xs sm:text-sm text-emerald-300 font-semibold flex items-center gap-2 whitespace-nowrap">
-                    <span>🗓️</span>
-                    <span>{formatDayMonth(form.date)}</span>
-                  </div>
-                )}
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider">
+                  Match Date {!dateUnknown && <span className="text-emerald-400">*</span>}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !dateUnknown;
+                    setDateUnknown(next);
+                    if (next) setForm((prev) => ({ ...prev, date: "" }));
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer ${
+                    dateUnknown
+                      ? "bg-amber-500/20 border-amber-400/70 text-amber-200"
+                      : "bg-gray-900 border-gray-700 text-gray-300 hover:border-amber-500/50 hover:text-amber-300"
+                  }`}
+                >
+                  <span>⏳</span>
+                  <span>{dateUnknown ? "Date Unknown (TBD) ✓" : "Date Unknown (TBD)"}</span>
+                </button>
               </div>
+              {dateUnknown ? (
+                <div className="p-3 rounded-xl bg-amber-950/30 border border-amber-500/40 text-xs text-amber-200 flex items-center justify-between gap-2">
+                  <span>⏳ Match date is marked as <strong>TBD (To Be Announced)</strong>.</span>
+                  <button
+                    type="button"
+                    onClick={() => setDateUnknown(false)}
+                    className="text-amber-300 hover:text-white underline font-semibold shrink-0 cursor-pointer"
+                  >
+                    Set date
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                  <input
+                    type="date"
+                    name="date"
+                    value={form.date}
+                    onChange={handleChange}
+                    className="w-full sm:w-auto flex-1 rounded-xl border border-gray-700 bg-black/60 px-4 py-2.5 text-sm text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 outline-none transition-all"
+                    required={!dateUnknown}
+                  />
+                  {form.date && (
+                    <div className="px-3.5 py-2.5 rounded-xl bg-emerald-950/40 border border-emerald-800/40 text-xs sm:text-sm text-emerald-300 font-semibold flex items-center gap-2 whitespace-nowrap">
+                      <span>🗓️</span>
+                      <span>{formatDayMonth(form.date)}</span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Kick-off Time Picker */}
             <div>
-              <KickoffTimePicker
-                value={form.kickoff}
-                onChange={(val) => setForm((prev) => ({ ...prev, kickoff: val }))}
-                required
-              />
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <span className="block text-xs font-semibold text-gray-300 uppercase tracking-wider">
+                  Kick-off Time {!kickoffUnknown && <span className="text-emerald-400">*</span>}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !kickoffUnknown;
+                    setKickoffUnknown(next);
+                    if (next) setForm((prev) => ({ ...prev, kickoff: "" }));
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer ${
+                    kickoffUnknown
+                      ? "bg-amber-500/20 border-amber-400/70 text-amber-200"
+                      : "bg-gray-900 border-gray-700 text-gray-300 hover:border-amber-500/50 hover:text-amber-300"
+                  }`}
+                >
+                  <span>⏳</span>
+                  <span>{kickoffUnknown ? "Time Unknown (TBD) ✓" : "Time Unknown (TBD)"}</span>
+                </button>
+              </div>
+              {kickoffUnknown ? (
+                <div className="p-3 rounded-xl bg-amber-950/30 border border-amber-500/40 text-xs text-amber-200 flex items-center justify-between gap-2">
+                  <span>⏳ Kick-off time is marked as <strong>TBD (To Be Announced)</strong>.</span>
+                  <button
+                    type="button"
+                    onClick={() => setKickoffUnknown(false)}
+                    className="text-amber-300 hover:text-white underline font-semibold shrink-0 cursor-pointer"
+                  >
+                    Set time
+                  </button>
+                </div>
+              ) : (
+                <KickoffTimePicker
+                  value={form.kickoff}
+                  onChange={(val) => setForm((prev) => ({ ...prev, kickoff: val }))}
+                  required={!kickoffUnknown}
+                  hideLabel
+                />
+              )}
             </div>
 
             {/* Opponent Selection & Status Flow */}
@@ -653,7 +776,13 @@ export default function NextGameDetailsPage() {
                     </div>
                     <div className="text-gray-300 text-xs leading-relaxed">
                       <span className="font-semibold text-emerald-300">
-                        {formatDayMonth(form.date) || "Match schedule"}{form.kickoff ? ` at ${form.kickoff}` : ""}.
+                        {dateUnknown && kickoffUnknown
+                          ? "Match date & kick-off time TBD."
+                          : dateUnknown
+                          ? `Date TBD (kick-off at ${form.kickoff || "TBD"}).`
+                          : kickoffUnknown
+                          ? `${formatDayMonth(form.date) || "Match schedule"} (kick-off time TBD).`
+                          : `${formatDayMonth(form.date) || "Match schedule"}${form.kickoff ? ` at ${form.kickoff}` : ""}.`}
                       </span>{" "}
                       {customNotificationText.trim() || "Check out the latest match details and player availability!"}
                     </div>

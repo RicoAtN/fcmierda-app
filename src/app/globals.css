@@ -184,10 +184,18 @@ progress.resource-meter::-moz-progress-bar {
 .analytics-tab[aria-selected="true"]::after {
   content: "";
   position: absolute;
-  inset: auto 0.75rem 0.2rem;
+  inset: auto 0.625rem 0.15rem;
   border-block-end: 2px solid currentColor;
   border-radius: 9999px;
   pointer-events: none;
+}
+
+.hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 

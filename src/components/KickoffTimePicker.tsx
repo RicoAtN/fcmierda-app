@@ -6,6 +6,7 @@ interface KickoffTimePickerProps {
   value: string; // e.g. "20:30"
   onChange: (value: string) => void;
   required?: boolean;
+  hideLabel?: boolean;
 }
 
 const HOURS = ["17", "18", "19", "20", "21", "22", "23"];
@@ -15,6 +16,7 @@ export default function KickoffTimePicker({
   value,
   onChange,
   required = false,
+  hideLabel = false,
 }: KickoffTimePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -44,9 +46,11 @@ export default function KickoffTimePicker({
 
   return (
     <div ref={containerRef} className="relative">
-      <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1.5">
-        Kick-off Time {required && <span className="text-emerald-400">*</span>}
-      </label>
+      {!hideLabel && (
+        <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1.5">
+          Kick-off Time {required && <span className="text-emerald-400">*</span>}
+        </label>
+      )}
 
       {/* Hidden input to satisfy form required checks */}
       <input
