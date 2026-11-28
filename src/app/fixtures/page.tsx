@@ -105,7 +105,7 @@ function getGatheringTime(kickoff: string) {
 const fetchLatestNextGameCached = unstable_cache(
   async () => {
     const rows = await sql`
-      SELECT * FROM next_game ORDER BY id DESC LIMIT 1
+      SELECT * FROM next_game ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST, id DESC LIMIT 1
     `;
     return rows[0] || null;
   },

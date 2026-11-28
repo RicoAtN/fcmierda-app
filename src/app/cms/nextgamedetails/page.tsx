@@ -91,7 +91,7 @@ export default function NextGameDetailsPage() {
   const router = useRouter();
 
   useEffect(() => {
-    fetch("/api/next-game")
+    fetch("/api/next-game?fresh=1", { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (data?.dbUnavailable) {
@@ -210,6 +210,15 @@ export default function NextGameDetailsPage() {
         }),
       });
       if (!res.ok) throw new Error(`Save failed (${res.status})`);
+
+      // Clear stale browser caches so UpcomingMatch & PlayerAttendance immediately pick up the new opponent
+      try {
+        sessionStorage.removeItem("fcmierda_upcoming_match_cache");
+        sessionStorage.removeItem("fcmierda_nextgame_cache");
+        localStorage.removeItem("fcmierda_nextgame_cache");
+      } catch {
+        // ignore
+      }
 
       if (notifyUsers) {
         setStatus("Saved match! Sending notifications to subscribers...");

@@ -177,8 +177,8 @@ export default function PlayerAttendance({ onGameDataLoaded }: PlayerAttendanceP
       try {
         // Parallel requests using lightweight ?namesOnly=true for minimal payload and sub-50ms latency
         const [resStats, resNext] = await Promise.all([
-          fetch(`/api/player-statistics?namesOnly=true`),
-          fetch(`/api/next-game`),
+          fetch(`/api/player-statistics?namesOnly=true`, { cache: "no-store" }),
+          fetch(`/api/next-game?fresh=1`, { cache: "no-store" }),
         ]);
 
         const statsJson = await resStats.json().catch(() => ({}));
@@ -349,8 +349,8 @@ export default function PlayerAttendance({ onGameDataLoaded }: PlayerAttendanceP
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...form,
           attendance: mergedAttendance,
+          attendanceOnly: true,
           syncLongTerm: true,
           timestamp,
         }),

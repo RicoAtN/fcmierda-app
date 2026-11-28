@@ -12,8 +12,11 @@ function cleanPlayerKey(name: string): string {
   return String(name || "").replace(/^\s*#?\d+\.?\s*/, "").trim();
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const { searchParams } = new URL(req.url);
+    const isFresh = searchParams.get("fresh") === "1" || searchParams.get("fresh") === "true";
+
     const [rows, ltRows] = await Promise.all([
       sql`
         SELECT id, date, kickoff, opponent, location, competition, note, attendance, created_at, updated_at
@@ -76,7 +79,9 @@ export async function GET() {
       {
         status: 200,
         headers: {
-          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+          "Cache-Control": isFresh
+            ? "no-store, max-age=0"
+            : "public, s-maxage=60, stale-while-revalidate=300",
         },
       }
     );
@@ -114,8 +119,11 @@ export async function POST(req: Request) {
       note,
       attendance,
       syncLongTerm,
+      attendanceOnly,
       resetAttendance,
     } = body || {};
+
+    const isAttendanceOnlyUpdate = Boolean(attendanceOnly || syncLongTerm);
 
     const finalAttendance: Record<string, string> = { ...(attendance || {}) };
 
@@ -179,48 +187,93 @@ export async function POST(req: Request) {
       }
     }
 
-    await sql`
-      WITH latest AS (
-        SELECT id
-        FROM next_game
-        ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST, id DESC
-        LIMIT 1
-      ),
-      updated AS (
+    let logDetails = {
+      date,
+      kickoff,
+      opponent,
+      location,
+      competition,
+      attendance_count: Object.keys(finalAttendance).length,
+    };
+
+    if (isAttendanceOnlyUpdate) {
+      // Attendance tracker MUST ONLY update attendance & updated_at, never overwriting opponent/date/kickoff with stale cached client state
+      const updatedRows = await sql`
+        WITH latest AS (
+          SELECT id
+          FROM next_game
+          ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST, id DESC
+          LIMIT 1
+        )
         UPDATE next_game
         SET
-          date = ${date},
-          kickoff = ${kickoff},
-          opponent = ${opponent},
-          location = ${location},
-          competition = ${competition},
-          note = ${note},
           attendance = ${JSON.stringify(finalAttendance)}::jsonb,
           updated_at = NOW()
         WHERE id IN (SELECT id FROM latest)
-        RETURNING id
-      )
-      INSERT INTO next_game (date, kickoff, opponent, location, competition, note, attendance, created_at, updated_at)
-      SELECT
-        ${date}, ${kickoff}, ${opponent}, ${location}, ${competition}, ${note},
-        ${JSON.stringify(finalAttendance)}::jsonb,
-        NOW(), NOW()
-      WHERE NOT EXISTS (SELECT 1 FROM updated);
-    `;
+        RETURNING date, kickoff, opponent, location, competition;
+      `;
+
+      if (updatedRows.length > 0) {
+        const cur = updatedRows[0];
+        logDetails = {
+          date: cur.date,
+          kickoff: cur.kickoff,
+          opponent: cur.opponent,
+          location: cur.location,
+          competition: cur.competition,
+          attendance_count: Object.keys(finalAttendance).length,
+        };
+      } else {
+        await sql`
+          INSERT INTO next_game (date, kickoff, opponent, location, competition, note, attendance, created_at, updated_at)
+          VALUES (
+            ${date}, ${kickoff}, ${opponent}, ${location}, ${competition}, ${note},
+            ${JSON.stringify(finalAttendance)}::jsonb,
+            NOW(), NOW()
+          );
+        `;
+      }
+    } else {
+      await sql`
+        WITH latest AS (
+          SELECT id
+          FROM next_game
+          ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST, id DESC
+          LIMIT 1
+        ),
+        updated AS (
+          UPDATE next_game
+          SET
+            date = ${date},
+            kickoff = ${kickoff},
+            opponent = ${opponent},
+            location = ${location},
+            competition = ${competition},
+            note = ${note},
+            attendance = ${JSON.stringify(finalAttendance)}::jsonb,
+            updated_at = NOW()
+          WHERE id IN (SELECT id FROM latest)
+          RETURNING id
+        )
+        INSERT INTO next_game (date, kickoff, opponent, location, competition, note, attendance, created_at, updated_at)
+        SELECT
+          ${date}, ${kickoff}, ${opponent}, ${location}, ${competition}, ${note},
+          ${JSON.stringify(finalAttendance)}::jsonb,
+          NOW(), NOW()
+        WHERE NOT EXISTS (SELECT 1 FROM updated);
+      `;
+    }
 
     // Log CMS Activity
     await logCmsActivity({
       action_type: "UPDATE",
-      module: opponent ? "next_game" : "attendance",
-      entity_title: opponent ? `Next Match vs ${opponent}` : "Squad Availability Tracker",
-      details: {
-        date,
-        kickoff,
-        opponent,
-        location,
-        competition,
-        attendance_count: Object.keys(finalAttendance).length,
-      },
+      module: isAttendanceOnlyUpdate ? "attendance" : "next_game",
+      entity_title: isAttendanceOnlyUpdate
+        ? `Squad Availability${logDetails.opponent ? ` (${logDetails.opponent})` : ""}`
+        : logDetails.opponent
+        ? `Next Match vs ${logDetails.opponent}`
+        : "Next Match Details",
+      details: logDetails,
       req,
     });
 
