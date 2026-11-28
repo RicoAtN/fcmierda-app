@@ -1,4 +1,6 @@
 import { robotoSlab, montserrat } from "@/lib/fonts";
+import { headers } from "next/headers";
+import { unstable_cache } from "next/cache";
 import Menu from "@/components/Menu";
 import { sql } from "@/lib/db";
 import Footer from "@/components/Footer";
@@ -15,10 +17,10 @@ export const metadata: Metadata = {
   description: "View past FC Mierda match results, goal scorers, man of the match highlights, and competition standings.",
 };
 
+export const revalidate = 300;
 
-// Fetch all match results from Neon DB
-async function getAllResults(): Promise<{ results: MatchResult[]; isDbError: boolean }> {
-  try {
+const fetchAllResultsCached = unstable_cache(
+  async () => {
     const rows = await sql`
       SELECT
         id,
@@ -38,8 +40,19 @@ async function getAllResults(): Promise<{ results: MatchResult[]; isDbError: boo
       FROM match_result
       ORDER BY date DESC NULLS LAST, id DESC
     `;
-    return { results: rows as MatchResult[], isDbError: false };
+    return rows as MatchResult[];
+  },
+  ["results-all-matches"],
+  { revalidate: 300, tags: ["results"] }
+);
+
+// Fetch all match results from Neon DB
+async function getAllResults(): Promise<{ results: MatchResult[]; isDbError: boolean }> {
+  try {
+    const results = await fetchAllResultsCached();
+    return { results, isDbError: false };
   } catch (err) {
+    await headers();
     console.warn("[ResultsPage] Could not load match results:", err instanceof Error ? err.message : err);
     return { results: [], isDbError: true };
   }
@@ -77,14 +90,22 @@ type CompetitionOverviewRow = {
   league_link?: string | null;
 };
 
-async function getCompetitionsOverview(): Promise<CompetitionOverviewRow[]> {
-  try {
+const fetchCompetitionsOverviewCached = unstable_cache(
+  async () => {
     const rows = await sql`
       SELECT competition_name, end_period, fcmierda_final_rank, competition_champion, league_link
       FROM competition
       ORDER BY end_period DESC NULLS LAST, competition_id DESC
     `;
     return rows as CompetitionOverviewRow[];
+  },
+  ["results-competitions-overview"],
+  { revalidate: 600, tags: ["competitions", "results"] }
+);
+
+async function getCompetitionsOverview(): Promise<CompetitionOverviewRow[]> {
+  try {
+    return await fetchCompetitionsOverviewCached();
   } catch {
     return [];
   }

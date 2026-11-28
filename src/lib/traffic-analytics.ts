@@ -55,7 +55,6 @@ export interface TrafficAnalyticsSummary {
   totalSubscribers: number;
 }
 
-// Friendly page labels & icons
 const PAGE_METADATA: Record<string, { label: string; icon: string }> = {
   "/": { label: "Home / Club Intro", icon: "🏠" },
   "/fixtures": { label: "Fixtures / Matchday", icon: "📅" },
@@ -81,48 +80,123 @@ function getPageMeta(path: string): { label: string; icon: string } {
   return { label: path, icon: "📄" };
 }
 
+type PeriodKey = "today" | "7d" | "30d" | "all";
+
 export async function getTrafficAnalytics(): Promise<TrafficAnalyticsSummary> {
   try {
-    // 1. Fetch raw aggregate data for the different time horizons in parallel
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
 
+    // Aggregate directly in Postgres instead of downloading the entire page_views table 4x over network egress
     const [
-      rowsToday,
-      rows7d,
-      rows30d,
-      rowsAll,
+      totalsRows,
+      topPagesRows,
+      devicesRows,
+      browsersRows,
+      referrersRows,
       dailyTrendRows,
       pushBroadcastLogs,
       subscribersCountRes,
     ] = await Promise.all([
-      // Today
-      sql`
-        SELECT path, device_type, browser, referrer, session_id, is_admin
-        FROM page_views
-        WHERE created_at >= ${startOfToday}::timestamptz
+      sql<{
+        period: PeriodKey;
+        total_views: number;
+        unique_sessions: number;
+        push_visits: number;
+        mobile_count: number;
+      }[]>`
+        WITH public_views AS (
+          SELECT created_at, session_id, LOWER(COALESCE(device_type, 'desktop')) AS dev, COALESCE(referrer, 'Direct / Bookmarks') AS ref
+          FROM page_views
+          WHERE COALESCE(is_admin, false) = false
+        )
+        SELECT 'today' AS period,
+          COUNT(*)::int AS total_views,
+          COUNT(DISTINCT session_id)::int AS unique_sessions,
+          COUNT(*) FILTER (WHERE ref = 'Push Notification')::int AS push_visits,
+          COUNT(*) FILTER (WHERE dev IN ('mobile', 'tablet'))::int AS mobile_count
+        FROM public_views WHERE created_at >= ${startOfToday}::timestamptz
+        UNION ALL
+        SELECT '7d' AS period,
+          COUNT(*)::int,
+          COUNT(DISTINCT session_id)::int,
+          COUNT(*) FILTER (WHERE ref = 'Push Notification')::int,
+          COUNT(*) FILTER (WHERE dev IN ('mobile', 'tablet'))::int
+        FROM public_views WHERE created_at >= ${sevenDaysAgo}::timestamptz
+        UNION ALL
+        SELECT '30d' AS period,
+          COUNT(*)::int,
+          COUNT(DISTINCT session_id)::int,
+          COUNT(*) FILTER (WHERE ref = 'Push Notification')::int,
+          COUNT(*) FILTER (WHERE dev IN ('mobile', 'tablet'))::int
+        FROM public_views WHERE created_at >= ${thirtyDaysAgo}::timestamptz
+        UNION ALL
+        SELECT 'all' AS period,
+          COUNT(*)::int,
+          COUNT(DISTINCT session_id)::int,
+          COUNT(*) FILTER (WHERE ref = 'Push Notification')::int,
+          COUNT(*) FILTER (WHERE dev IN ('mobile', 'tablet'))::int
+        FROM public_views
       `,
-      // 7 Days
-      sql`
-        SELECT path, device_type, browser, referrer, session_id, is_admin
-        FROM page_views
-        WHERE created_at >= ${sevenDaysAgo}::timestamptz
+      sql<{ period: PeriodKey; path: string; views: number; sessions: number }[]>`
+        WITH base AS (
+          SELECT COALESCE(path, '/') AS path, session_id, created_at
+          FROM page_views
+          WHERE COALESCE(is_admin, false) = false
+        )
+        (SELECT 'today' AS period, path, COUNT(*)::int AS views, COUNT(DISTINCT session_id)::int AS sessions FROM base WHERE created_at >= ${startOfToday}::timestamptz GROUP BY path ORDER BY views DESC LIMIT 8)
+        UNION ALL
+        (SELECT '7d' AS period, path, COUNT(*)::int AS views, COUNT(DISTINCT session_id)::int AS sessions FROM base WHERE created_at >= ${sevenDaysAgo}::timestamptz GROUP BY path ORDER BY views DESC LIMIT 8)
+        UNION ALL
+        (SELECT '30d' AS period, path, COUNT(*)::int AS views, COUNT(DISTINCT session_id)::int AS sessions FROM base WHERE created_at >= ${thirtyDaysAgo}::timestamptz GROUP BY path ORDER BY views DESC LIMIT 8)
+        UNION ALL
+        (SELECT 'all' AS period, path, COUNT(*)::int AS views, COUNT(DISTINCT session_id)::int AS sessions FROM base GROUP BY path ORDER BY views DESC LIMIT 8)
       `,
-      // 30 Days
-      sql`
-        SELECT path, device_type, browser, referrer, session_id, is_admin
-        FROM page_views
-        WHERE created_at >= ${thirtyDaysAgo}::timestamptz
+      sql<{ period: PeriodKey; dev: string; cnt: number }[]>`
+        WITH base AS (
+          SELECT LOWER(COALESCE(device_type, 'desktop')) AS dev, created_at
+          FROM page_views
+          WHERE COALESCE(is_admin, false) = false
+        )
+        SELECT 'today' AS period, dev, COUNT(*)::int AS cnt FROM base WHERE created_at >= ${startOfToday}::timestamptz GROUP BY dev
+        UNION ALL
+        SELECT '7d' AS period, dev, COUNT(*)::int AS cnt FROM base WHERE created_at >= ${sevenDaysAgo}::timestamptz GROUP BY dev
+        UNION ALL
+        SELECT '30d' AS period, dev, COUNT(*)::int AS cnt FROM base WHERE created_at >= ${thirtyDaysAgo}::timestamptz GROUP BY dev
+        UNION ALL
+        SELECT 'all' AS period, dev, COUNT(*)::int AS cnt FROM base GROUP BY dev
       `,
-      // All Time
-      sql`
-        SELECT path, device_type, browser, referrer, session_id, is_admin
-        FROM page_views
+      sql<{ period: PeriodKey; br: string; cnt: number }[]>`
+        WITH base AS (
+          SELECT COALESCE(browser, 'Other') AS br, created_at
+          FROM page_views
+          WHERE COALESCE(is_admin, false) = false
+        )
+        (SELECT 'today' AS period, br, COUNT(*)::int AS cnt FROM base WHERE created_at >= ${startOfToday}::timestamptz GROUP BY br ORDER BY cnt DESC LIMIT 5)
+        UNION ALL
+        (SELECT '7d' AS period, br, COUNT(*)::int AS cnt FROM base WHERE created_at >= ${sevenDaysAgo}::timestamptz GROUP BY br ORDER BY cnt DESC LIMIT 5)
+        UNION ALL
+        (SELECT '30d' AS period, br, COUNT(*)::int AS cnt FROM base WHERE created_at >= ${thirtyDaysAgo}::timestamptz GROUP BY br ORDER BY cnt DESC LIMIT 5)
+        UNION ALL
+        (SELECT 'all' AS period, br, COUNT(*)::int AS cnt FROM base GROUP BY br ORDER BY cnt DESC LIMIT 5)
       `,
-      // 14-day daily counts
+      sql<{ period: PeriodKey; ref: string; cnt: number }[]>`
+        WITH base AS (
+          SELECT COALESCE(referrer, 'Direct / Bookmarks') AS ref, created_at
+          FROM page_views
+          WHERE COALESCE(is_admin, false) = false
+        )
+        (SELECT 'today' AS period, ref, COUNT(*)::int AS cnt FROM base WHERE created_at >= ${startOfToday}::timestamptz GROUP BY ref ORDER BY cnt DESC LIMIT 5)
+        UNION ALL
+        (SELECT '7d' AS period, ref, COUNT(*)::int AS cnt FROM base WHERE created_at >= ${sevenDaysAgo}::timestamptz GROUP BY ref ORDER BY cnt DESC LIMIT 5)
+        UNION ALL
+        (SELECT '30d' AS period, ref, COUNT(*)::int AS cnt FROM base WHERE created_at >= ${thirtyDaysAgo}::timestamptz GROUP BY ref ORDER BY cnt DESC LIMIT 5)
+        UNION ALL
+        (SELECT 'all' AS period, ref, COUNT(*)::int AS cnt FROM base GROUP BY ref ORDER BY cnt DESC LIMIT 5)
+      `,
       sql<{ day_key: string; views: number; sessions: number }[]>`
         SELECT 
           to_char(created_at AT TIME ZONE 'Europe/Amsterdam', 'YYYY-MM-DD') as day_key,
@@ -130,10 +204,10 @@ export async function getTrafficAnalytics(): Promise<TrafficAnalyticsSummary> {
           count(DISTINCT session_id)::int as sessions
         FROM page_views
         WHERE created_at >= ${fourteenDaysAgo}::timestamptz
+          AND COALESCE(is_admin, false) = false
         GROUP BY day_key
         ORDER BY day_key ASC
       `,
-      // Push broadcasts from CMS activity log
       sql<{
         id: number;
         entity_title: string | null;
@@ -147,63 +221,37 @@ export async function getTrafficAnalytics(): Promise<TrafficAnalyticsSummary> {
         ORDER BY created_at DESC
         LIMIT 10
       `,
-      // Push subscriptions count
       sql`SELECT count(*)::int as count FROM push_subscriptions`,
     ]);
 
-    // Helper to process row sets into TrafficPeriodData
-    function processPeriod(rows: any[]): TrafficPeriodData {
-      // Exclude admin CMS browsing from visitor counts if desired, or keep general
-      const publicRows = rows.filter((r) => !r.is_admin);
-      const totalViews = publicRows.length;
-      const sessionSet = new Set<string>();
-      let pushVisits = 0;
-      let mobileCount = 0;
+    function buildPeriod(period: PeriodKey): TrafficPeriodData {
+      const tot = (totalsRows || []).find((r) => r.period === period);
+      const totalViews = Number(tot?.total_views || 0);
+      const uniqueSessions = Number(tot?.unique_sessions || 0);
+      const pushVisits = Number(tot?.push_visits || 0);
+      const mobileCount = Number(tot?.mobile_count || 0);
 
-      const pathMap: Record<string, { views: number; sessions: Set<string> }> = {};
-      const deviceMap: Record<string, number> = {};
-      const browserMap: Record<string, number> = {};
-      const refMap: Record<string, number> = {};
-
-      for (const r of publicRows) {
-        if (r.session_id) sessionSet.add(r.session_id);
-
-        const p = r.path || "/";
-        if (!pathMap[p]) pathMap[p] = { views: 0, sessions: new Set() };
-        pathMap[p].views++;
-        if (r.session_id) pathMap[p].sessions.add(r.session_id);
-
-        const dev = (r.device_type || "desktop").toLowerCase();
-        deviceMap[dev] = (deviceMap[dev] || 0) + 1;
-        if (dev === "mobile" || dev === "tablet") mobileCount++;
-
-        const br = r.browser || "Other";
-        browserMap[br] = (browserMap[br] || 0) + 1;
-
-        const ref = r.referrer || "Direct / Bookmarks";
-        refMap[ref] = (refMap[ref] || 0) + 1;
-        if (ref === "Push Notification") pushVisits++;
-      }
-
-      // Top pages sorted
-      const topPages: PageStatItem[] = Object.entries(pathMap)
-        .map(([path, data]) => {
-          const meta = getPageMeta(path);
+      const topPages: PageStatItem[] = (topPagesRows || [])
+        .filter((r) => r.period === period)
+        .map((r) => {
+          const meta = getPageMeta(r.path);
+          const views = Number(r.views || 0);
           return {
-            path,
+            path: r.path,
             label: meta.label,
             icon: meta.icon,
-            views: data.views,
-            uniqueSessions: data.sessions.size,
-            percentage: totalViews > 0 ? Math.round((data.views / totalViews) * 100) : 0,
+            views,
+            uniqueSessions: Number(r.sessions || 0),
+            percentage: totalViews > 0 ? Math.round((views / totalViews) * 100) : 0,
           };
         })
-        .sort((a, b) => b.views - a.views)
-        .slice(0, 8);
+        .sort((a, b) => b.views - a.views);
 
-      // Devices breakdown
-      const devices: TrafficBreakdownItem[] = Object.entries(deviceMap)
-        .map(([name, count]) => {
+      const devices: TrafficBreakdownItem[] = (devicesRows || [])
+        .filter((r) => r.period === period)
+        .map((r) => {
+          const name = r.dev || "desktop";
+          const count = Number(r.cnt || 0);
           const capName = name.charAt(0).toUpperCase() + name.slice(1);
           const icon = name === "mobile" ? "📱" : name === "tablet" ? "📟" : "💻";
           return {
@@ -215,33 +263,35 @@ export async function getTrafficAnalytics(): Promise<TrafficAnalyticsSummary> {
         })
         .sort((a, b) => b.count - a.count);
 
-      // Browsers breakdown
-      const browsers: TrafficBreakdownItem[] = Object.entries(browserMap)
-        .map(([name, count]) => ({
-          name,
-          count,
-          percentage: totalViews > 0 ? Math.round((count / totalViews) * 100) : 0,
-        }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 5);
+      const browsers: TrafficBreakdownItem[] = (browsersRows || [])
+        .filter((r) => r.period === period)
+        .map((r) => {
+          const count = Number(r.cnt || 0);
+          return {
+            name: r.br,
+            count,
+            percentage: totalViews > 0 ? Math.round((count / totalViews) * 100) : 0,
+          };
+        })
+        .sort((a, b) => b.count - a.count);
 
-      // Referrers breakdown
-      const referrers: TrafficBreakdownItem[] = Object.entries(refMap)
-        .map(([name, count]) => ({
-          name,
-          count,
-          percentage: totalViews > 0 ? Math.round((count / totalViews) * 100) : 0,
-        }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 5);
-
-      const mobilePercentage = totalViews > 0 ? Math.round((mobileCount / totalViews) * 100) : 0;
+      const referrers: TrafficBreakdownItem[] = (referrersRows || [])
+        .filter((r) => r.period === period)
+        .map((r) => {
+          const count = Number(r.cnt || 0);
+          return {
+            name: r.ref,
+            count,
+            percentage: totalViews > 0 ? Math.round((count / totalViews) * 100) : 0,
+          };
+        })
+        .sort((a, b) => b.count - a.count);
 
       return {
         totalViews,
-        uniqueSessions: sessionSet.size,
+        uniqueSessions,
         pushVisits,
-        mobilePercentage,
+        mobilePercentage: totalViews > 0 ? Math.round((mobileCount / totalViews) * 100) : 0,
         topPages,
         devices,
         browsers,
@@ -249,13 +299,11 @@ export async function getTrafficAnalytics(): Promise<TrafficAnalyticsSummary> {
       };
     }
 
-    // Process daily trend for the last 14 days
     const dailyMap = new Map<string, { views: number; sessions: number }>();
     for (const r of dailyTrendRows || []) {
       dailyMap.set(r.day_key, { views: Number(r.views), sessions: Number(r.sessions) });
     }
 
-    // Map push alerts to their dates
     const pushDateMap = new Map<string, string>();
     const formattedPushBroadcasts = (pushBroadcastLogs || []).map((log) => {
       const d = new Date(log.created_at);
@@ -301,10 +349,10 @@ export async function getTrafficAnalytics(): Promise<TrafficAnalyticsSummary> {
     }
 
     return {
-      today: processPeriod(rowsToday),
-      sevenDays: processPeriod(rows7d),
-      thirtyDays: processPeriod(rows30d),
-      allTime: processPeriod(rowsAll),
+      today: buildPeriod("today"),
+      sevenDays: buildPeriod("7d"),
+      thirtyDays: buildPeriod("30d"),
+      allTime: buildPeriod("all"),
       dailyTimeline,
       pushBroadcasts: formattedPushBroadcasts,
       totalSubscribers: subscribersCountRes[0]?.count || 0,

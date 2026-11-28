@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { unstable_cache, revalidatePath, revalidateTag } from "next/cache";
 import { sql } from "@/lib/db";
 import { del } from "@vercel/blob";
 import { logCmsActivity } from "@/lib/cms-logger";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 export type SponsorRecord = {
   id: number;
@@ -49,25 +49,47 @@ const defaultSponsors: SponsorRecord[] = [
   },
 ];
 
-export async function GET() {
-  try {
+const getCachedSponsors = unstable_cache(
+  async () => {
     const rows = (await sql`
       SELECT id, name, badge, logo, url, tagline, description, button_label, highlight_color, display_order, created_at
       FROM sponsors
       ORDER BY display_order ASC, id ASC;
     `) as SponsorRecord[];
+    return rows;
+  },
+  ["sponsors-list"],
+  { revalidate: 600, tags: ["sponsors"] }
+);
+
+function purgeSponsorsCache() {
+  try {
+    revalidateTag("sponsors", "max");
+    revalidatePath("/");
+    revalidatePath("/fixtures");
+  } catch {
+    // ignore
+  }
+}
+
+export async function GET() {
+  try {
+    const rows = await getCachedSponsors();
 
     return NextResponse.json(
       { success: true, sponsors: rows.length > 0 ? rows : defaultSponsors },
       {
-        headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" },
+        headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600" },
       }
     );
   } catch (err: any) {
     console.error("GET /api/sponsors error:", err);
     return NextResponse.json(
       { success: true, sponsors: defaultSponsors, isFallback: true, dbUnavailable: true },
-      { status: 200 }
+      {
+        status: 200,
+        headers: { "Cache-Control": "no-store" },
+      }
     );
   }
 }
@@ -116,6 +138,7 @@ export async function POST(req: NextRequest) {
       req,
     });
 
+    purgeSponsorsCache();
     return NextResponse.json({ success: true, sponsor: newSponsor });
   } catch (err: any) {
     console.error("POST /api/sponsors error:", err);
@@ -188,6 +211,7 @@ export async function PUT(req: NextRequest) {
       req,
     });
 
+    purgeSponsorsCache();
     return NextResponse.json({ success: true, sponsor: savedSponsor });
   } catch (err: any) {
     console.error("PUT /api/sponsors error:", err);
@@ -251,6 +275,7 @@ export async function DELETE(req: NextRequest) {
       req,
     });
 
+    purgeSponsorsCache();
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error("DELETE /api/sponsors error:", err);

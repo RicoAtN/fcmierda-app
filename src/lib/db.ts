@@ -24,6 +24,7 @@ class NeonCircuitBreaker {
   private failureCount = 0;
   private lastFailureTime = 0;
   private lastAlertTime = 0;
+  private probeInFlight = false;
   private readonly config: CircuitBreakerConfig;
 
   constructor(config: CircuitBreakerConfig = DEFAULT_CONFIG) {
@@ -35,6 +36,7 @@ class NeonCircuitBreaker {
       const now = Date.now();
       if (now - this.lastFailureTime >= this.config.cooldownPeriodMs) {
         this.state = "HALF_OPEN";
+        this.probeInFlight = false;
         console.warn(
           "[NEON_DB_ALERT] Circuit breaker transitioning from OPEN to HALF_OPEN. Testing single probe query..."
         );
@@ -45,6 +47,17 @@ class NeonCircuitBreaker {
 
   public isOpen(): boolean {
     return this.getState() === "OPEN";
+  }
+
+  public canExecute(): boolean {
+    const current = this.getState();
+    if (current === "OPEN") return false;
+    if (current === "HALF_OPEN") {
+      if (this.probeInFlight) return false;
+      this.probeInFlight = true;
+      return true;
+    }
+    return true;
   }
 
   public getCooldownRemainingMs(): number {
@@ -59,11 +72,13 @@ class NeonCircuitBreaker {
         "[NEON_DB_ALERT] Probe query succeeded. Database connection recovered! Circuit breaker is now CLOSED."
       );
     }
+    this.probeInFlight = false;
     this.failureCount = 0;
     this.state = "CLOSED";
   }
 
   public recordFailure(error: unknown) {
+    this.probeInFlight = false;
     this.failureCount++;
     this.lastFailureTime = Date.now();
     const errorMsg = error instanceof Error ? error.message : String(error);
@@ -90,10 +105,11 @@ class NeonCircuitBreaker {
     }
   }
 
-  private isQuotaOrAuthError(msg: string): boolean {
+  public isQuotaOrAuthError(msg: string): boolean {
     const lower = msg.toLowerCase();
     return (
       lower.includes("402") ||
+      lower.includes("53000") ||
       lower.includes("quota") ||
       lower.includes("exceeded") ||
       lower.includes("blocked") ||
@@ -131,7 +147,7 @@ function getDbUrl(): string {
 async function executeWithCircuitBreaker<T>(
   queryFn: (client: any) => Promise<T>
 ): Promise<T> {
-  if (circuitBreaker.isOpen()) {
+  if (!circuitBreaker.canExecute()) {
     const remaining = Math.round(circuitBreaker.getCooldownRemainingMs() / 1000);
     throw new Error(
       `[NEON_DB_ALERT] Circuit breaker is OPEN. Query halted to protect database quotas. Try again in ${remaining}s.`
@@ -152,11 +168,7 @@ async function executeWithCircuitBreaker<T>(
     } catch (err: unknown) {
       lastError = err;
       const isFatal =
-        err instanceof Error &&
-        (err.message.includes("quota") ||
-          err.message.includes("blocked") ||
-          err.message.includes("402") ||
-          err.message.includes("auth"));
+        err instanceof Error && circuitBreaker.isQuotaOrAuthError(err.message);
 
       // Do not retry on fatal quota/auth errors
       if (isFatal || attempt >= maxAttempts) {

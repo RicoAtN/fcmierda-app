@@ -1,4 +1,6 @@
 import TeamClient, { DBPlayerWithStats } from "./TeamClient";
+import { headers } from "next/headers";
+import { unstable_cache } from "next/cache";
 import { sql } from "@/lib/db";
 import type { Metadata } from "next";
 
@@ -7,8 +9,10 @@ export const metadata: Metadata = {
   description: "Get to know the players of FC Mierda. Detailed player profiles, squad numbers, call signs, match statistics, and biographies.",
 };
 
-async function getMainPlayers(): Promise<{ players: DBPlayerWithStats[]; isDbError: boolean }> {
-  try {
+export const revalidate = 300;
+
+const fetchMainPlayersCached = unstable_cache(
+  async () => {
     const rows = await sql`
       SELECT
         ps.player_id::text AS player_id,
@@ -43,11 +47,20 @@ async function getMainPlayers(): Promise<{ players: DBPlayerWithStats[]; isDbErr
         ps.player_name NULLS LAST,
         ps.player_id;
     `;
-    const filtered = (rows as DBPlayerWithStats[]).filter(
+    return (rows as DBPlayerWithStats[]).filter(
       (p) => !p.name.toLowerCase().startsWith("invaller") && !p.name.toLowerCase().startsWith("own")
     );
-    return { players: filtered, isDbError: false };
+  },
+  ["team-main-players"],
+  { revalidate: 300, tags: ["players"] }
+);
+
+async function getMainPlayers(): Promise<{ players: DBPlayerWithStats[]; isDbError: boolean }> {
+  try {
+    const players = await fetchMainPlayersCached();
+    return { players, isDbError: false };
   } catch (err) {
+    await headers();
     console.error("[TeamPage] Failed to fetch players on server:", err);
     return { players: [], isDbError: true };
   }

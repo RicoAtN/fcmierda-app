@@ -116,6 +116,21 @@ export async function syncPushSubscription(options?: {
       return { success: false, isSubscribed: false, error: "Could not create push subscription." };
     }
 
+    // Skip redundant DB writes on every page load if this exact endpoint was synced within the last 7 days
+    const SYNC_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+    if (!forceReSubscribe) {
+      try {
+        const lastEndpoint = localStorage.getItem("fcmierda_push_last_endpoint");
+        const lastSyncAt = Number(localStorage.getItem("fcmierda_push_last_sync_at") || "0");
+        if (lastEndpoint === sub.endpoint && Date.now() - lastSyncAt < SYNC_TTL_MS) {
+          localStorage.setItem("fcmierda_push_v2_subscribed", "true");
+          return { success: true, isSubscribed: true };
+        }
+      } catch {
+        // continue with sync
+      }
+    }
+
     // 4. Save/upsert to database
     const rawSub = sub.toJSON();
     const deviceType = detectDeviceType();
@@ -140,8 +155,14 @@ export async function syncPushSubscription(options?: {
       return { success: false, isSubscribed: true, error: errData.error || "Failed to save subscription to database." };
     }
 
-    localStorage.setItem("fcmierda_push_v2_subscribed", "true");
-    localStorage.removeItem("fcmierda_push_dismissed_at");
+    try {
+      localStorage.setItem("fcmierda_push_v2_subscribed", "true");
+      localStorage.setItem("fcmierda_push_last_endpoint", sub.endpoint);
+      localStorage.setItem("fcmierda_push_last_sync_at", String(Date.now()));
+      localStorage.removeItem("fcmierda_push_dismissed_at");
+    } catch {
+      // ignore storage restrictions
+    }
 
     return { success: true, isSubscribed: true };
   } catch (err: any) {

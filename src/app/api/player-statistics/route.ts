@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 type PlayerStatsRow = {
   player_id: number;
@@ -66,7 +65,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Fetch base player records
+    // Fetch base player records (never select raw multi-MB base64 photo_link strings; map data: URIs to /api/player-photo)
     const basePlayers = (await sql`
       SELECT
         ps.player_id,
@@ -83,7 +82,14 @@ export async function GET(req: NextRequest) {
         ps.main_player,
         ps.player_number,
         COALESCE(ps.fcmierda_man_of_the_match_awards, 0) AS fcmierda_man_of_the_match_awards,
-        ps.photo_link
+        CASE
+          WHEN ps.photo_link IS NULL OR TRIM(ps.photo_link) = '' THEN NULL
+          WHEN LEFT(ps.photo_link, 5) = 'data:' THEN '/api/player-photo?id=' || ps.player_id::text
+          WHEN ps.photo_link ~ '^[a-z]+://' AND LENGTH(ps.photo_link) < 1024 THEN ps.photo_link
+          WHEN LEFT(ps.photo_link, 1) = '/' AND LENGTH(ps.photo_link) < 1024 THEN ps.photo_link
+          WHEN LENGTH(ps.photo_link) < 1024 THEN '/' || ps.photo_link
+          ELSE '/api/player-photo?id=' || ps.player_id::text
+        END AS photo_link
       FROM player_statistics ps
       ORDER BY ps.player_id;
     `) as PlayerStatsRow[];
@@ -237,7 +243,7 @@ export async function GET(req: NextRequest) {
         {
           status: 200,
           headers: {
-            "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+            "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
           },
         }
       );
@@ -249,12 +255,15 @@ export async function GET(req: NextRequest) {
       {
         status: 200,
         headers: {
-          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
         },
       }
     );
   } catch (err) {
     console.error("Player statistics API error:", err);
-    return NextResponse.json({ data: [], error: "Failed to load player statistics" }, { status: 200 });
+    return NextResponse.json(
+      { data: [], error: "Failed to load player statistics" },
+      { status: 200, headers: { "Cache-Control": "no-store" } }
+    );
   }
 }

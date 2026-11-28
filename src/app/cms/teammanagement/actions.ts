@@ -1,7 +1,7 @@
 "use server";
 
 import { sql } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { del } from "@vercel/blob";
 import { logCmsActivity } from "@/lib/cms-logger";
 
@@ -66,8 +66,11 @@ export async function updatePlayerAction(playerId: number | string, data: any) {
   });
 
   // Purge cached pages so changes reflect immediately
+  revalidateTag("players", "max");
+  revalidateTag("fixtures", "max");
   revalidatePath("/cms/teammanagement");
   revalidatePath("/team");
+  revalidatePath("/fixtures");
   return { success: true };
 }
 

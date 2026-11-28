@@ -76,7 +76,7 @@ export async function GET() {
       {
         status: 200,
         headers: {
-          "Cache-Control": "public, s-maxage=10, stale-while-revalidate=60",
+          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
         },
       }
     );
@@ -97,7 +97,7 @@ export async function GET() {
         longTermStatuses: {},
         dbUnavailable: true,
       },
-      { status: 200 }
+      { status: 200, headers: { "Cache-Control": "no-store" } }
     );
   }
 }
@@ -225,8 +225,11 @@ export async function POST(req: Request) {
     });
 
     try {
-      const { revalidatePath } = await import("next/cache");
+      const { revalidatePath, revalidateTag } = await import("next/cache");
+      revalidateTag("fixtures", "max");
+      revalidateTag("players", "max");
       revalidatePath("/fixtures");
+      revalidatePath("/");
     } catch {
       // ignore
     }

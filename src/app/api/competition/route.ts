@@ -323,7 +323,10 @@ export async function POST(req: NextRequest) {
     });
 
     try {
-      const { revalidatePath } = await import("next/cache");
+      const { revalidatePath, revalidateTag } = await import("next/cache");
+      revalidateTag("competitions", "max");
+      revalidateTag("results", "max");
+      revalidateTag("fixtures", "max");
       revalidatePath("/results");
       revalidatePath("/fixtures");
     } catch {

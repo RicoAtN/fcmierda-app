@@ -452,6 +452,17 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
       req,
     });
 
+    try {
+      const { revalidatePath, revalidateTag } = await import("next/cache");
+      revalidateTag("competitions", "max");
+      revalidateTag("results", "max");
+      revalidateTag("fixtures", "max");
+      revalidatePath("/results");
+      revalidatePath("/fixtures");
+    } catch {
+      // ignore
+    }
+
     return NextResponse.json(
       { data },
       {
@@ -516,6 +527,17 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
       },
       req,
     });
+
+    try {
+      const { revalidatePath, revalidateTag } = await import("next/cache");
+      revalidateTag("competitions", "max");
+      revalidateTag("results", "max");
+      revalidateTag("fixtures", "max");
+      revalidatePath("/results");
+      revalidatePath("/fixtures");
+    } catch {
+      // ignore
+    }
 
     return NextResponse.json({ ok: true, id: String(compId) }, { status: 200 });
   } catch (err: any) {

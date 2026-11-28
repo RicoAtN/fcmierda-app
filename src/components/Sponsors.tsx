@@ -144,16 +144,46 @@ export default function Sponsors() {
   const touchStartXRef = useRef<number | null>(null);
   const touchEndXRef = useRef<number | null>(null);
 
-  // Fetch dynamic sponsors from API
+  // Fetch dynamic sponsors from API (with sessionStorage + CDN cache to avoid Neon wakeups)
   useEffect(() => {
     let isMounted = true;
+    const CACHE_KEY = "fcmierda_sponsors_cache_v1";
+    const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes per browser session
+
+    try {
+      const cachedRaw = sessionStorage.getItem(CACHE_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (Array.isArray(cached?.sponsors) && cached.sponsors.length > 0) {
+          setSponsors(cached.sponsors);
+          if (Date.now() - Number(cached.ts || 0) < CACHE_TTL_MS) {
+            return () => {
+              isMounted = false;
+            };
+          }
+        }
+      }
+    } catch {
+      // ignore sessionStorage errors
+    }
+
     async function loadSponsors() {
       try {
-        const res = await fetch(`/api/sponsors?_t=${Date.now()}`);
+        const res = await fetch("/api/sponsors");
         if (!res.ok) return;
         const data = await res.json();
         if (isMounted && data.success && Array.isArray(data.sponsors) && data.sponsors.length > 0) {
           setSponsors(data.sponsors);
+          if (!data.dbUnavailable) {
+            try {
+              sessionStorage.setItem(
+                CACHE_KEY,
+                JSON.stringify({ sponsors: data.sponsors, ts: Date.now() })
+              );
+            } catch {
+              // ignore
+            }
+          }
         }
       } catch (err) {
         console.warn("Could not load dynamic sponsors, using fallback:", err);

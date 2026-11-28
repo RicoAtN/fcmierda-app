@@ -1,4 +1,6 @@
 import { robotoSlab, montserrat } from "@/lib/fonts";
+import { headers } from "next/headers";
+import { unstable_cache } from "next/cache";
 import Link from "next/link";
 import Image from "next/image";
 import Menu from "@/components/Menu";
@@ -20,6 +22,8 @@ export const metadata: Metadata = {
   title: "Fixtures & Next Match | FC Mierda",
   description: "Check FC Mierda's upcoming match details, kickoff times, location, and player availability.",
 };
+
+export const revalidate = 300;
 
 
 // Helper to format date with Weekday and structured components (timezone-safe)
@@ -98,32 +102,41 @@ function getGatheringTime(kickoff: string) {
   return `${String(gh).padStart(2, "0")}:${String(gm).padStart(2, "0")}`;
 }
 
-// Fetch the latest game from Neon Serverless with explicit error detection
-async function getNextGameDirect(): Promise<{ data: any | null; isDbError: boolean }> {
-  try {
+const fetchLatestNextGameCached = unstable_cache(
+  async () => {
     const rows = await sql`
       SELECT * FROM next_game ORDER BY id DESC LIMIT 1
     `;
-    return { data: rows[0] || null, isDbError: false };
+    return rows[0] || null;
+  },
+  ["fixtures-latest-next-game"],
+  { revalidate: 300, tags: ["fixtures"] }
+);
+
+// Fetch the latest game from Neon Serverless with explicit error detection
+async function getNextGameDirect(): Promise<{ data: any | null; isDbError: boolean }> {
+  try {
+    const data = await fetchLatestNextGameCached();
+    return { data, isDbError: false };
   } catch (err) {
+    // Opt out of static/ISR caching on DB error so the offline notice is never stuck in cache
+    await headers();
     console.warn("[FixturesPage] Could not load next game from database:", err instanceof Error ? err.message : err);
     return { data: null, isDbError: true };
   }
 }
 
-// Fetch competition details for current next game
-async function getCompetitionDetails(competitionName?: string) {
-  try {
-    if (competitionName && competitionName.trim().length) {
+const fetchCompetitionDetailsCached = unstable_cache(
+  async (compKey: string) => {
+    if (compKey) {
       const rows = await sql`
         SELECT competition_name, league_link, organisation
         FROM competition
-        WHERE TRIM(competition_name) = TRIM(${competitionName})
+        WHERE TRIM(competition_name) = TRIM(${compKey})
         LIMIT 1
       `;
       if (rows.length && rows[0].league_link) return rows[0];
     }
-    // Fallback to latest competition with league_link
     const latest = await sql`
       SELECT competition_name, league_link, organisation
       FROM competition
@@ -132,6 +145,15 @@ async function getCompetitionDetails(competitionName?: string) {
       LIMIT 1
     `;
     return latest[0] || null;
+  },
+  ["fixtures-competition-details"],
+  { revalidate: 600, tags: ["competitions", "fixtures"] }
+);
+
+// Fetch competition details for current next game
+async function getCompetitionDetails(competitionName?: string) {
+  try {
+    return await fetchCompetitionDetailsCached((competitionName || "").trim());
   } catch {
     return null;
   }
@@ -199,9 +221,8 @@ type PlayerMapItem = {
   longTermStatus: string | null;
 };
 
-// Fetch player metadata (number, position, id, long_term_status) from database
-async function getPlayersMap(): Promise<Record<string, PlayerMapItem>> {
-  try {
+const fetchPlayersMapCached = unstable_cache(
+  async () => {
     const rows = await sql`
       SELECT player_id, player_name, player_number, player_position, long_term_status
       FROM player_statistics
@@ -222,6 +243,15 @@ async function getPlayersMap(): Promise<Record<string, PlayerMapItem>> {
       }
     }
     return map;
+  },
+  ["fixtures-players-map"],
+  { revalidate: 300, tags: ["players", "fixtures"] }
+);
+
+// Fetch player metadata (number, position, id, long_term_status) from database
+async function getPlayersMap(): Promise<Record<string, PlayerMapItem>> {
+  try {
+    return await fetchPlayersMapCached();
   } catch {
     return {};
   }
@@ -236,16 +266,8 @@ type HistoricMatchItem = {
   goals_opponent?: number | string | null;
 };
 
-async function getHistoricMatchesAgainstOpponent(opponentName?: string): Promise<HistoricMatchItem[]> {
-  if (!opponentName || !opponentName.trim() || opponentName === "-") {
-    return [];
-  }
-  const clean = opponentName.trim();
-  const base = clean.replace(/\s+\d+$/, "").trim();
-  const likeExact = `%${clean}%`;
-  const likeBase = base.length >= 3 ? `%${base}%` : likeExact;
-
-  try {
+const fetchHistoricOpponentCached = unstable_cache(
+  async (clean: string, likeExact: string, likeBase: string) => {
     const rows = await sql`
       SELECT
         id,
@@ -261,6 +283,22 @@ async function getHistoricMatchesAgainstOpponent(opponentName?: string): Promise
       ORDER BY date DESC NULLS LAST, id DESC
     `;
     return rows as HistoricMatchItem[];
+  },
+  ["fixtures-historic-opponent"],
+  { revalidate: 600, tags: ["results", "fixtures"] }
+);
+
+async function getHistoricMatchesAgainstOpponent(opponentName?: string): Promise<HistoricMatchItem[]> {
+  if (!opponentName || !opponentName.trim() || opponentName === "-") {
+    return [];
+  }
+  const clean = opponentName.trim();
+  const base = clean.replace(/\s+\d+$/, "").trim();
+  const likeExact = `%${clean}%`;
+  const likeBase = base.length >= 3 ? `%${base}%` : likeExact;
+
+  try {
+    return await fetchHistoricOpponentCached(clean, likeExact, likeBase);
   } catch (err) {
     console.warn("[FixturesPage] Could not load historic matches against opponent:", err);
     return [];

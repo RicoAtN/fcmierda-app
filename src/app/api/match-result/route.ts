@@ -75,8 +75,13 @@ export async function POST(req: NextRequest) {
     });
 
     try {
-      const { revalidatePath } = await import("next/cache");
+      const { revalidatePath, revalidateTag } = await import("next/cache");
+      revalidateTag("results", "max");
+      revalidateTag("fixtures", "max");
+      revalidateTag("players", "max");
       revalidatePath("/results");
+      revalidatePath("/fixtures");
+      revalidatePath("/");
     } catch {
       // ignore
     }
@@ -131,8 +136,13 @@ export async function PUT(req: NextRequest) {
     });
 
     try {
-      const { revalidatePath } = await import("next/cache");
+      const { revalidatePath, revalidateTag } = await import("next/cache");
+      revalidateTag("results", "max");
+      revalidateTag("fixtures", "max");
+      revalidateTag("players", "max");
       revalidatePath("/results");
+      revalidatePath("/fixtures");
+      revalidatePath("/");
     } catch {
       // ignore
     }

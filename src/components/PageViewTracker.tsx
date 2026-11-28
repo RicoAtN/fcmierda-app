@@ -3,6 +3,10 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
+const DEDUPE_WINDOW_MS = 15 * 60 * 1000; // 15 minutes per unique path per session
+const BOT_UA_REGEX =
+  /bot|crawl|spider|slurp|whatsapp|facebookexternalhit|facebot|twitterbot|discordbot|telegrambot|linkedinbot|preview|headless|lighthouse|uptimerobot|pingdom|vercel/i;
+
 function getOrCreateSessionId(): string {
   if (typeof window === "undefined") return "";
   try {
@@ -17,6 +21,27 @@ function getOrCreateSessionId(): string {
   }
 }
 
+function wasRecentlyTracked(pathKey: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const raw = sessionStorage.getItem("fcm_pv_recent");
+    const map: Record<string, number> = raw ? JSON.parse(raw) : {};
+    const now = Date.now();
+    if (map[pathKey] && now - map[pathKey] < DEDUPE_WINDOW_MS) {
+      return true;
+    }
+    // Prune stale entries and record this path
+    for (const k of Object.keys(map)) {
+      if (now - map[k] >= DEDUPE_WINDOW_MS) delete map[k];
+    }
+    map[pathKey] = now;
+    sessionStorage.setItem("fcm_pv_recent", JSON.stringify(map));
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export default function PageViewTracker() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -25,13 +50,25 @@ export default function PageViewTracker() {
   useEffect(() => {
     if (!pathname) return;
 
-    // Build full path representation with query string
+    // Skip CMS admin routes (filtered out of visitor stats anyway, saves DB wakeups)
+    if (pathname.startsWith("/cms")) return;
+
+    // Skip automated browsers / link preview crawlers
+    if (
+      typeof navigator !== "undefined" &&
+      (navigator.webdriver || BOT_UA_REGEX.test(navigator.userAgent || ""))
+    ) {
+      return;
+    }
+
     const query = searchParams?.toString();
     const currentKey = query ? `${pathname}?${query}` : pathname;
 
-    // Avoid double counting same exact path on re-renders
     if (lastTrackedRef.current === currentKey) return;
     lastTrackedRef.current = currentKey;
+
+    // Deduplicate repeat back/forward visits to the same path within 15 minutes
+    if (wasRecentlyTracked(pathname)) return;
 
     const sessionId = getOrCreateSessionId();
     const payload = {
@@ -43,7 +80,6 @@ export default function PageViewTracker() {
 
     const endpoint = "/api/analytics/track";
 
-    // Use navigator.sendBeacon for fast, non-blocking delivery
     if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
       try {
         const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
@@ -54,7 +90,6 @@ export default function PageViewTracker() {
       }
     }
 
-    // Fallback using background fetch
     fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -67,4 +102,3 @@ export default function PageViewTracker() {
 
   return null;
 }
-

@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
         headers: {
           "Content-Type": mimeType,
           "Content-Length": buffer.length.toString(),
-          "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+          "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
         },
       });
     }
