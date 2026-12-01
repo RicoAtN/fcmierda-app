@@ -63,8 +63,8 @@ export async function POST(req: NextRequest) {
     }
 
     const testPayload = JSON.stringify({
-      title: "FC Mierda Test Melding ⚽",
-      body: "Test geslaagd! Je ontvangt nu alle wedstrijdupdates en uitslagen.",
+      title: "FC Mierda Test Notification ⚽",
+      body: "Test successful! You will now receive all match updates and results.",
       icon: "/FCMierda-team-logo.png",
       badge: "/FCMierda-team-logo.png",
       url: "/fixtures#next-game",

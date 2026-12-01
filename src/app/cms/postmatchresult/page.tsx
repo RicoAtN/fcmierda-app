@@ -7,6 +7,8 @@ import SubscriberStatsBadge from "@/components/SubscriberStatsBadge";
 import { useRouter } from "next/navigation";
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
 import ScorelinePicker from "@/components/ScorelinePicker";
+import CmsMotmAuditPanel from "@/components/CmsMotmAuditPanel";
+import type { DeadlinePreset } from "@/lib/motm-voting";
 
 
 function safeArray(val: unknown): string[] {
@@ -40,11 +42,16 @@ type MatchResult = {
   goal_scorers: GoalScorer[];
   lastEdited?: string;
   lastedited?: string;
-  youtube?: string; // <-- Add this line
+  youtube?: string;
   fcmierda_man_of_the_match?: string;
   fcmierdaManOfTheMatch?: string;
   match_summary?: string;
   matchSummary?: string;
+  motm_voting_enabled?: boolean;
+  motm_voting_open?: boolean;
+  motm_voting_ends_at?: string | null;
+  motm_admin_override?: boolean;
+  motm_announced_at?: string | null;
 };
 
 // Helper to format date into "30 August"
@@ -93,8 +100,14 @@ export default function PostMatchResultPage() {
   const [goalsOpponent, setGoalsOpponent] = useState(0);
   const [gameResult, setGameResult] = useState(""); // NEW FIELD
   const [fcmierdaManOfTheMatch, setFcmierdaManOfTheMatch] = useState("");
+  const [motmVotingEnabled, setMotmVotingEnabled] = useState(true);
+  const [motmDeadlinePreset, setMotmDeadlinePreset] = useState<DeadlinePreset>("next_day_12");
+  const [motmCustomEndsAt, setMotmCustomEndsAt] = useState("");
+  const [motmPinCode, setMotmPinCode] = useState("2017");
+  const [pinSaving, setPinSaving] = useState(false);
+  const [pinStatusMsg, setPinStatusMsg] = useState("");
   const [matchSummary, setMatchSummary] = useState("");
-  const [notifyUsers, setNotifyUsers] = useState(false);
+  const [notifyUsers, setNotifyUsers] = useState(true);
   const [customNotificationText, setCustomNotificationText] = useState("");
   const [resetNextGameToTbd, setResetNextGameToTbd] = useState(true);
   const [goalScorers, setGoalScorers] = useState<
@@ -147,6 +160,52 @@ export default function PostMatchResultPage() {
   const [knownPlayers, setKnownPlayers] = useState<string[]>(DEFAULT_SQUAD_NAMES);
   const [newAttendeeName, setNewAttendeeName] = useState("");
   const [attendeeError, setAttendeeError] = useState("");
+  const [newSupporterName, setNewSupporterName] = useState("");
+  const [editNewSupporterName, setEditNewSupporterName] = useState("");
+
+  // Load persistent 4-digit MOTM PIN from database
+  useEffect(() => {
+    let isMounted = true;
+    fetch("/api/motm/admin", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (isMounted && data?.pinCode) {
+          setMotmPinCode(String(data.pinCode));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const handleSavePinOnly = async () => {
+    const clean = motmPinCode.trim();
+    if (!/^\d{4}$/.test(clean)) {
+      setPinStatusMsg("PIN code must be exactly 4 digits.");
+      return;
+    }
+    setPinSaving(true);
+    setPinStatusMsg("");
+    try {
+      const res = await fetch("/api/motm/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update_pin", pinCode: clean }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPinStatusMsg(data.error || "Could not save PIN code.");
+      } else {
+        setMotmPinCode(data.pinCode || clean);
+        setPinStatusMsg("✓ PIN saved (remains valid for future matches)");
+      }
+    } catch {
+      setPinStatusMsg("Network error while saving PIN code.");
+    } finally {
+      setPinSaving(false);
+    }
+  };
 
   // Fetch registered players from database to enrich autocomplete suggestions
   useEffect(() => {
@@ -237,6 +296,27 @@ export default function PostMatchResultPage() {
     return () => { isMounted = false; };
   }, []);
 
+  const refreshAllResults = async (keepSelectedId?: number) => {
+    try {
+      const res = await fetch(`/api/match-result?all=true&_t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        setAllResults(data);
+        const targetId = keepSelectedId ?? selectedResult?.id;
+        if (targetId) {
+          const found = data.find((r: MatchResult) => r.id === targetId);
+          if (found) setSelectedResult(found);
+        } else if (data.length > 0) {
+          setSelectedResult(data[0]);
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   // Fetch all match results from Neon on mount
   useEffect(() => {
     let isMounted = true;
@@ -302,6 +382,47 @@ export default function PostMatchResultPage() {
       if (!prev) return prev;
       const arr = safeArray(prev.attendance).filter((_, i) => i !== idx);
       return { ...prev, attendance: arr };
+    });
+  }
+
+  const handleAddSupporter = (nameToAdd?: string) => {
+    const target = (nameToAdd ?? newSupporterName).trim();
+    if (!target) return;
+    if (lastMatch.supportCoach.some((s) => s.toLowerCase() === target.toLowerCase())) {
+      setNewSupporterName("");
+      return;
+    }
+    setLastMatch((prev) => ({
+      ...prev,
+      supportCoach: [...prev.supportCoach, target],
+    }));
+    setNewSupporterName("");
+  };
+
+  const handleRemoveSupporter = (nameToRemove: string) => {
+    setLastMatch((prev) => ({
+      ...prev,
+      supportCoach: prev.supportCoach.filter((s) => s !== nameToRemove),
+    }));
+  };
+
+  function addEditSupporter(name?: string) {
+    const target = (name ?? editNewSupporterName).trim();
+    if (!target) return;
+    setEditForm((prev) => {
+      if (!prev) return prev;
+      const arr = safeArray(prev.support_coach);
+      if (arr.some((s) => s.toLowerCase() === target.toLowerCase())) return prev;
+      return { ...prev, support_coach: [...arr, target] };
+    });
+    setEditNewSupporterName("");
+  }
+
+  function removeEditSupporter(idx: number) {
+    setEditForm((prev) => {
+      if (!prev) return prev;
+      const arr = safeArray(prev.support_coach).filter((_, i) => i !== idx);
+      return { ...prev, support_coach: arr };
     });
   }
 
@@ -419,6 +540,10 @@ export default function PostMatchResultPage() {
           gameResult,
           fcmierda_man_of_the_match: fcmierdaManOfTheMatch,
           fcmierdaManOfTheMatch,
+          motmVotingEnabled,
+          motmDeadlinePreset,
+          motmCustomEndsAt: motmDeadlinePreset === "custom" ? motmCustomEndsAt : null,
+          motmPinCode: /^\d{4}$/.test(motmPinCode.trim()) ? motmPinCode.trim() : undefined,
           goalScorers: filteredGoalScorers,
           match_summary: matchSummary,
           matchSummary,
@@ -463,7 +588,9 @@ export default function PostMatchResultPage() {
         const scoreText = `${goalsFCMierda} - ${goalsOpponent}`;
         const autoTitle = `Match result: ${resultTitleWord} vs ${lastMatch.opponent || "opponent"} ⚽`;
         const resultPrefix = `${datePrefix}FC Mierda ${resultWord} (${scoreText}) against ${lastMatch.opponent || "our opponent"}.`;
-        const defaultSuffix = "Check out the goal scorers and match recap!";
+        const defaultSuffix = motmVotingEnabled
+          ? "Check out the goal scorers and vote for Man of the Match now!"
+          : "Check out the goal scorers and match recap!";
         const fullBody = customNotificationText.trim()
           ? `${resultPrefix} ${customNotificationText.trim()}`
           : `${resultPrefix} ${defaultSuffix}`;
@@ -960,23 +1087,162 @@ export default function PostMatchResultPage() {
               </div>
             )}
 
-            {/* Man of the Match Selection (Below Goal Scorers & Assists) */}
-            <div>
-              <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1.5">
-                ⭐ FC Mierda Man of the Match
-              </label>
-              <select
-                value={fcmierdaManOfTheMatch}
-                onChange={(e) => setFcmierdaManOfTheMatch(e.target.value)}
-                className="w-full rounded-xl border border-gray-700 bg-black/60 px-4 py-2.5 text-sm text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 outline-none transition-all cursor-pointer"
-              >
-                <option value="">Select player from matchday attendance</option>
-                {lastMatch.attendance.map((name, idx) => (
-                  <option key={idx} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+            {/* Man of the Match Team Voting & Admin Override */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-b from-amber-950/25 to-gray-950/90 border border-amber-500/35 space-y-4">
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  id="motmVotingEnabled"
+                  checked={motmVotingEnabled}
+                  onChange={(e) => setMotmVotingEnabled(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 text-amber-500 bg-black border-gray-700 rounded focus:ring-amber-500 cursor-pointer accent-amber-500"
+                />
+                <div className="flex-1">
+                  <label
+                    htmlFor="motmVotingEnabled"
+                    className="text-xs sm:text-sm font-bold text-amber-300 cursor-pointer select-none flex items-center gap-1.5"
+                  >
+                    <span>🗳️</span> Enable Man of the Match voting for attending players, coaches &amp; supporters
+                  </label>
+                  <p className="text-[11px] sm:text-xs text-gray-300/90 mt-0.5 leading-relaxed">
+                    Only attendees can vote once (no self-voting). Coach &amp; supporter votes count{" "}
+                    <strong className="text-cyan-300">1.5x</strong>; ties go to the player with the fewest prior MOTM awards.
+                  </p>
+                </div>
+              </div>
+
+              {motmVotingEnabled && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  {/* Persistent 4-Digit PIN Code */}
+                  <div className="p-3.5 rounded-xl bg-black/60 border border-amber-500/30 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="cmsMotmPinInput"
+                        className="text-xs font-bold text-amber-200 flex items-center gap-1.5"
+                      >
+                        <span>🔑</span> Team Voting PIN (4 digits)
+                      </label>
+                      <span className="px-2 py-0.5 rounded bg-amber-950/80 border border-amber-500/40 text-[10px] font-mono font-bold text-amber-300">
+                        Active: {motmPinCode}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-gray-400 leading-snug">
+                      Stays active for all future matches until an admin updates it.
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="cmsMotmPinInput"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={motmPinCode}
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+                          setMotmPinCode(digits);
+                          if (pinStatusMsg) setPinStatusMsg("");
+                        }}
+                        placeholder="2017"
+                        className="w-28 rounded-lg border border-amber-500/40 bg-gray-900 px-3 py-1.5 text-base font-mono font-black tracking-[0.25em] text-amber-200 text-center focus:border-amber-400 outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={pinSaving || motmPinCode.length !== 4}
+                        onClick={handleSavePinOnly}
+                        className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-xs font-bold text-white transition-colors cursor-pointer"
+                      >
+                        {pinSaving ? "Saving..." : "Save PIN"}
+                      </button>
+                    </div>
+                    {pinStatusMsg && (
+                      <p className="text-[11px] text-emerald-400 font-medium">{pinStatusMsg}</p>
+                    )}
+                  </div>
+
+                  {/* Voting Duration / Deadline */}
+                  <div className="p-3.5 rounded-xl bg-black/60 border border-gray-800 space-y-2">
+                    <label
+                      htmlFor="motmDeadlinePreset"
+                      className="text-xs font-bold text-gray-200 flex items-center gap-1.5"
+                    >
+                      <span>⏰</span> Voting Deadline
+                    </label>
+                    <p className="text-[11px] text-gray-400 leading-snug">
+                      Closes early as soon as all attendees have voted, or automatically at the deadline.
+                    </p>
+                    <select
+                      id="motmDeadlinePreset"
+                      value={motmDeadlinePreset}
+                      onChange={(e) => setMotmDeadlinePreset(e.target.value as DeadlinePreset)}
+                      className="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white focus:border-amber-500 outline-none cursor-pointer"
+                    >
+                      <option value="next_day_12">Next day at 12:00 PM (Default)</option>
+                      <option value="next_day_18">Next day at 6:00 PM</option>
+                      <option value="hours_2">2 hours after posting</option>
+                      <option value="hours_12">12 hours after posting</option>
+                      <option value="hours_24">24 hours after posting</option>
+                      <option value="hours_48">48 hours after posting</option>
+                      <option value="custom">Custom date &amp; time...</option>
+                    </select>
+                    {motmDeadlinePreset === "custom" && (
+                      <input
+                        type="datetime-local"
+                        value={motmCustomEndsAt}
+                        onChange={(e) => setMotmCustomEndsAt(e.target.value)}
+                        className="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-1.5 text-xs text-white focus:border-amber-500 outline-none"
+                        required
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Direct Admin Override or Manual Assignment */}
+              {motmVotingEnabled ? (
+                <details className="group rounded-xl bg-black/40 border border-gray-800 overflow-hidden">
+                  <summary className="list-none cursor-pointer px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-300 hover:text-white select-none">
+                    <span>
+                      👑 Or manually assign Man of the Match now (Admin Override)
+                      {fcmierdaManOfTheMatch ? ` — Selected: ${fcmierdaManOfTheMatch}` : ""}
+                    </span>
+                    <span className="text-gray-400 group-open:rotate-180 transition-transform">▾</span>
+                  </summary>
+                  <div className="px-3.5 pb-3.5 pt-1 space-y-1.5 border-t border-gray-800/70">
+                    <p className="text-[11px] text-gray-400">
+                      Leave empty to let the team decide via voting. Only select a player here if you want to immediately override the winner.
+                    </p>
+                    <select
+                      value={fcmierdaManOfTheMatch}
+                      onChange={(e) => setFcmierdaManOfTheMatch(e.target.value)}
+                      className="w-full rounded-xl border border-gray-700 bg-black/70 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-amber-500 outline-none cursor-pointer"
+                    >
+                      <option value="">-- Let the team vote (No override) --</option>
+                      {lastMatch.attendance.map((name, idx) => (
+                        <option key={idx} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </details>
+              ) : (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1.5">
+                    ⭐ Manually Assign FC Mierda Man of the Match
+                  </label>
+                  <select
+                    value={fcmierdaManOfTheMatch}
+                    onChange={(e) => setFcmierdaManOfTheMatch(e.target.value)}
+                    className="w-full rounded-xl border border-gray-700 bg-black/60 px-4 py-2.5 text-sm text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 outline-none transition-all cursor-pointer"
+                  >
+                    <option value="">Select player from matchday attendance</option>
+                    {lastMatch.attendance.map((name, idx) => (
+                      <option key={idx} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
 
             {/* Squad Attendance Section */}
@@ -1063,6 +1329,63 @@ export default function PostMatchResultPage() {
                   <p className="text-[11px] text-rose-400 font-medium pl-0.5">{attendeeError}</p>
                 )}
               </div>
+
+              {/* Supporters & Coach (1.5x voting weight) */}
+              <div className="pt-2.5 border-t border-gray-800/80 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                  <span className="font-semibold text-cyan-300">
+                    📣 Attending Supporters &amp; Coach ({lastMatch.supportCoach.length}) —{" "}
+                    <span className="text-[11px] font-normal text-cyan-200/80">1.5x vote weight</span>
+                  </span>
+                </div>
+                {lastMatch.supportCoach.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {lastMatch.supportCoach.map((name, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/40 text-xs text-cyan-200 font-medium"
+                      >
+                        <span>{name}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSupporter(name)}
+                          className="text-cyan-400 hover:text-rose-300 w-4 h-4 rounded-full flex items-center justify-center cursor-pointer text-[11px]"
+                          aria-label={`Remove ${name}`}
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-gray-400 italic">
+                    No attending coach or supporters listed. Add anyone who supported from the sideline below.
+                  </p>
+                )}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Add attending coach or supporter..."
+                    value={newSupporterName}
+                    onChange={(e) => setNewSupporterName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddSupporter();
+                      }
+                    }}
+                    list="main-squad-datalist"
+                    className="flex-1 rounded-lg border border-gray-700 bg-black/60 px-3 py-1.5 text-xs text-white placeholder-gray-500 focus:border-cyan-500 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleAddSupporter()}
+                    className="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-xs font-bold text-white transition-colors cursor-pointer shrink-0"
+                  >
+                    + Coach/Supp
+                  </button>
+                </div>
+              </div>
             </div>
 
             {/* Match Summary */}
@@ -1116,7 +1439,10 @@ export default function PostMatchResultPage() {
                       <span className="font-semibold text-emerald-300">
                         {formatDayMonth(lastMatch.date) ? `${formatDayMonth(lastMatch.date)}: ` : ""}FC Mierda {gameResult === "win" ? "won" : gameResult === "loss" ? "lost" : gameResult === "draw" ? "drew" : "played"} ({goalsFCMierda} - {goalsOpponent}) against {lastMatch.opponent || "our opponent"}.
                       </span>{" "}
-                      {customNotificationText.trim() || "Check out the goal scorers and match recap!"}
+                      {customNotificationText.trim() ||
+                        (motmVotingEnabled
+                          ? "Check out the goal scorers and vote for Man of the Match now!"
+                          : "Check out the goal scorers and match recap!")}
                     </div>
                   </div>
 
@@ -1150,10 +1476,10 @@ export default function PostMatchResultPage() {
                   htmlFor="resetNextGameToTbd"
                   className="text-xs sm:text-sm font-bold text-amber-300 cursor-pointer select-none flex items-center gap-1.5"
                 >
-                  <span>⏳</span> Zet volgende wedstrijd automatisch op TBD (tegenstander, datum &amp; tijd onbekend)
+                  <span>⏳</span> Automatically reset upcoming match to TBD (opponent, date &amp; kickoff unknown)
                 </label>
                 <p className="text-[11px] sm:text-xs text-gray-300/90 mt-0.5 leading-relaxed">
-                  Na het opslaan wordt de aankomende wedstrijd direct gereset naar <strong>TBD</strong> en wordt de spelersbeschikbaarheid opgeschoond (langdurig afwezigen blijven actief).
+                  After saving, the upcoming fixture resets to <strong>TBD</strong> and matchday availability is cleared (long-term absences stay active).
                 </p>
               </div>
             </div>
@@ -1327,10 +1653,21 @@ export default function PostMatchResultPage() {
                         <div className="col-span-2">
                           <span className="text-gray-400 block">Man of the Match</span>
                           <span className="text-amber-300 font-bold">
-                            ⭐ {selectedResult.fcmierda_man_of_the_match || selectedResult.fcmierdaManOfTheMatch || "None assigned"}
+                            ⭐ {selectedResult.fcmierda_man_of_the_match || selectedResult.fcmierdaManOfTheMatch || (selectedResult.motm_voting_open ? "Voting in progress..." : "None assigned")}
+                            {selectedResult.motm_admin_override && (
+                              <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-purple-950 border border-purple-500/40 text-purple-200 font-semibold">
+                                Admin Override
+                              </span>
+                            )}
                           </span>
                         </div>
                       </div>
+
+                      {/* Live MOTM Team Voting & Audit Panel */}
+                      <CmsMotmAuditPanel
+                        matchId={selectedResult.id}
+                        onMatchUpdated={() => refreshAllResults(selectedResult.id)}
+                      />
 
                       {/* Goals Table */}
                       <div>
@@ -1557,8 +1894,10 @@ export default function PostMatchResultPage() {
                       )}
 
                       {/* Man of the Match (Below Goal Scorers & Assists) */}
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-300 mb-1">⭐ Man of the Match</label>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-semibold text-amber-300">
+                          ⭐ Man of the Match (Admin Override)
+                        </label>
                         <select
                           value={editForm?.fcmierda_man_of_the_match ?? editForm?.fcmierdaManOfTheMatch ?? ""}
                           onChange={(e) => handleEditChange("fcmierda_man_of_the_match", e.target.value)}
@@ -1571,7 +1910,17 @@ export default function PostMatchResultPage() {
                             </option>
                           ))}
                         </select>
+                        <p className="text-[11px] text-gray-400 leading-snug">
+                          Selecting a different player here manually overrides the Man of the Match winner. All submitted team votes remain permanently stored in the database.
+                        </p>
                       </div>
+
+                      {editForm?.id && (
+                        <CmsMotmAuditPanel
+                          matchId={editForm.id}
+                          onMatchUpdated={() => refreshAllResults(editForm.id)}
+                        />
+                      )}
 
                       {/* Squad Attendance Editor */}
                       <div className="p-3 sm:p-3.5 rounded-xl bg-black/50 border border-gray-800 space-y-2.5">
@@ -1638,6 +1987,55 @@ export default function PostMatchResultPage() {
                           >
                             + Add
                           </button>
+                        </div>
+
+                        {/* Supporters & Coach in Edit Form (1.5x voting weight) */}
+                        <div className="pt-2 border-t border-gray-800 space-y-2">
+                          <label className="block text-xs font-semibold text-cyan-300">
+                            📣 Supporters &amp; Coach ({safeArray(editForm?.support_coach).length}) — 1.5x vote weight
+                          </label>
+                          {safeArray(editForm?.support_coach).length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {safeArray(editForm?.support_coach).map((name: string, idx: number) => (
+                                <span
+                                  key={idx}
+                                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-cyan-950/70 border border-cyan-500/40 text-xs text-cyan-200"
+                                >
+                                  <span>{name}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => removeEditSupporter(idx)}
+                                    className="text-cyan-400 hover:text-rose-300 w-3.5 h-3.5 rounded-full flex items-center justify-center font-bold text-[10px] cursor-pointer"
+                                  >
+                                    ✕
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              placeholder="Add coach or supporter..."
+                              value={editNewSupporterName}
+                              onChange={(e) => setEditNewSupporterName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  addEditSupporter();
+                                }
+                              }}
+                              list="edit-squad-datalist"
+                              className="flex-1 rounded-lg border border-gray-700 bg-black/60 px-2.5 py-1.5 text-xs text-white placeholder-gray-500 focus:border-cyan-500 outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => addEditSupporter()}
+                              className="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-xs font-semibold text-white transition-all cursor-pointer"
+                            >
+                              + Add
+                            </button>
+                          </div>
                         </div>
                       </div>
 

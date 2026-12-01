@@ -7,32 +7,32 @@ import Link from "next/link";
 
 const SECONDARY_MODULES = [
   {
-    title: "Spelersbeschikbaarheid",
-    description: "Aanwezigheid per speler & langdurige afwezigheid",
+    title: "Player Availability",
+    description: "Matchday attendance & long-term absences",
     href: "/cms/nextgameplayeravailability",
     icon: "📋",
   },
   {
-    title: "Team & Spelers",
-    description: "Selectie, rugnummers, foto's & bio's",
+    title: "Team & Players",
+    description: "Squad roster, jersey numbers, photos & bios",
     href: "/cms/teammanagement",
     icon: "👥",
   },
   {
-    title: "Competities & Standen",
-    description: "Seizoenen, tegenstanders & competitielink",
+    title: "Competitions & Standings",
+    description: "Seasons, opponents & league table links",
     href: "/cms/competition",
     icon: "🏆",
   },
   {
     title: "Sponsors & Partners",
-    description: "Sponsorlogo's, badges & websites",
+    description: "Sponsor logos, badges & links",
     href: "/cms/sponsors",
     icon: "🤝",
   },
   {
     title: "Analytics, Logs & Cloud",
-    description: "Bezoekers, push-abonnees, Neon & Vercel verbruik",
+    description: "Visitors, push subscribers, Neon & Vercel usage",
     href: "/cms/analytics",
     icon: "📈",
   },
@@ -48,7 +48,7 @@ export default function CMSPage() {
         <div className="max-w-3xl w-full text-center mb-8 sm:mb-10">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold uppercase tracking-widest mb-3">
             <span>⚡</span>
-            <span>Wekelijkse Matchday Flow</span>
+            <span>Weekly Matchday Flow</span>
           </span>
           <h1
             className={`text-3xl sm:text-5xl font-extrabold tracking-tight text-white mb-2.5 drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] ${robotoSlab.className}`}
@@ -58,13 +58,13 @@ export default function CMSPage() {
           <p
             className={`text-sm sm:text-base text-gray-300 font-medium max-w-xl mx-auto leading-relaxed ${montserrat.className}`}
           >
-            De twee belangrijkste acties van de week direct bovenaan: plan de aankomende wedstrijd of voer de gespeelde uitslag in.
+            The two most-used weekly actions front and center: schedule the upcoming fixture or post the latest match result.
           </p>
         </div>
 
         {/* PRIMARY SECTION: The 2 Most-Used Weekly Actions */}
         <section
-          aria-label="Wekelijkse hoofdacties"
+          aria-label="Primary weekly actions"
           className="max-w-4xl w-full grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 mb-8"
         >
           {/* Primary Action 1: Next Match */}
@@ -75,19 +75,19 @@ export default function CMSPage() {
                   📅
                 </span>
                 <span className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-extrabold uppercase tracking-wider">
-                  Stap 1 · Voor de wedstrijd
+                  Step 1 · Pre-Match
                 </span>
               </div>
 
               <h2
                 className={`text-xl sm:text-2xl font-black text-white mb-2 ${robotoSlab.className}`}
               >
-                Aankomende Wedstrijd
+                Upcoming Match
               </h2>
               <p
                 className={`text-xs sm:text-sm text-gray-300 leading-relaxed mb-6 ${montserrat.className}`}
               >
-                Vul de tegenstander, datum en aftraptijd in (of zet op TBD als het schema nog niet bekend is) en stuur eventueel direct een push-melding.
+                Set the opponent, date, and kickoff time (or mark as TBD if the schedule isn&apos;t confirmed yet) and optionally broadcast a push alert.
               </p>
             </div>
 
@@ -96,7 +96,7 @@ export default function CMSPage() {
                 href="/cms/nextgamedetails"
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-950/60 transition-all hover:-translate-y-0.5"
               >
-                <span>Wedstrijd plannen / wijzigen</span>
+                <span>Schedule / Edit Match</span>
                 <span aria-hidden="true">→</span>
               </Link>
               <Link
@@ -104,7 +104,7 @@ export default function CMSPage() {
                 className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gray-900/90 hover:bg-gray-800 border border-gray-700/80 text-gray-200 hover:text-emerald-300 font-semibold text-xs transition-colors"
               >
                 <span>📋</span>
-                <span>Spelersbeschikbaarheid bijwerken</span>
+                <span>Update Player Availability</span>
               </Link>
             </div>
           </div>
@@ -117,19 +117,19 @@ export default function CMSPage() {
                   ⚽
                 </span>
                 <span className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-extrabold uppercase tracking-wider">
-                  Stap 2 · Na de wedstrijd
+                  Step 2 · Post-Match
                 </span>
               </div>
 
               <h2
                 className={`text-xl sm:text-2xl font-black text-white mb-2 ${robotoSlab.className}`}
               >
-                Wedstrijduitslag Invoeren
+                Post Match Result
               </h2>
               <p
                 className={`text-xs sm:text-sm text-gray-300 leading-relaxed mb-6 ${montserrat.className}`}
               >
-                Plaats de eindstand, doelpuntenmakers, Man of the Match en een kort verslag. De volgende wedstrijd wordt daarna automatisch op <strong>TBD</strong> gezet.
+                Submit the final score, goal scorers, open Man of the Match team voting, and write a recap. The next fixture automatically resets to <strong>TBD</strong>.
               </p>
             </div>
 
@@ -138,7 +138,7 @@ export default function CMSPage() {
                 href="/cms/postmatchresult"
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-sm shadow-lg shadow-amber-950/60 transition-all hover:-translate-y-0.5"
               >
-                <span>Uitslag &amp; verslag plaatsen</span>
+                <span>Post Result &amp; Recap</span>
                 <span aria-hidden="true">→</span>
               </Link>
               <Link
@@ -146,30 +146,30 @@ export default function CMSPage() {
                 className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gray-900/90 hover:bg-gray-800 border border-gray-700/80 text-gray-200 hover:text-amber-300 font-semibold text-xs transition-colors"
               >
                 <span>✏️</span>
-                <span>Eerdere uitslag aanpassen</span>
+                <span>Edit Past Results &amp; MotM Votes</span>
               </Link>
             </div>
           </div>
         </section>
 
         {/* SECONDARY SECTION: Less-frequently used tools collapsed by default for a calm, focused hub */}
-        <section aria-label="Overig clubbeheer" className="max-w-4xl w-full mb-8">
+        <section aria-label="Other club management" className="max-w-4xl w-full mb-8">
           <details className="group rounded-2xl bg-gray-950/75 border border-gray-800/90 shadow-lg overflow-hidden">
             <summary className="list-none cursor-pointer px-5 py-4 flex items-center justify-between gap-3 hover:bg-gray-900/60 transition-colors select-none">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="text-lg shrink-0">🧰</span>
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-gray-100">
-                    Overig Beheer
+                    Other Management Tools
                   </div>
                   <div className="text-[11px] text-gray-400 truncate">
-                    Beschikbaarheid · Team &amp; Spelers · Competities · Sponsors · Analytics &amp; Cloud
+                    Availability · Team &amp; Players · Competitions · Sponsors · Analytics &amp; Cloud
                   </div>
                 </div>
               </div>
               <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-900 border border-gray-700 text-[11px] font-semibold text-gray-300 group-open:text-emerald-300 group-open:border-emerald-500/40">
-                <span className="group-open:hidden">Toon ({SECONDARY_MODULES.length})</span>
-                <span className="hidden group-open:inline">Verberg</span>
+                <span className="group-open:hidden">Show ({SECONDARY_MODULES.length})</span>
+                <span className="hidden group-open:inline">Hide</span>
                 <span className="transition-transform duration-200 group-open:rotate-180" aria-hidden="true">
                   ▾
                 </span>
@@ -203,7 +203,7 @@ export default function CMSPage() {
         {/* Quick Public Site Navigation */}
         <div className="max-w-4xl w-full flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gray-950/60 border border-gray-800/70">
           <span className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider">
-            Publieke Website
+            Public Website
           </span>
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
             <Link

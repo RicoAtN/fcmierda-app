@@ -10,6 +10,7 @@ import TeamForm from "@/components/TeamForm";
 import DatabaseUnavailableNotice from "@/components/DatabaseUnavailableNotice";
 import ResultsQuickNav from "@/components/ResultsQuickNav";
 import OpponentHistory from "@/components/OpponentHistory";
+import { finalizeExpiredMotmVotesIfNeeded } from "@/lib/motm-voting";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -21,7 +22,7 @@ export const revalidate = 300;
 
 const fetchAllResultsCached = unstable_cache(
   async () => {
-    const rows = await sql`
+    let rows = (await sql`
       SELECT
         id,
         date,
@@ -36,11 +37,53 @@ const fetchAllResultsCached = unstable_cache(
         support_coach,
         goal_scorers,
         fcmierda_man_of_the_match,
-        match_summary
+        match_summary,
+        motm_voting_enabled,
+        motm_voting_open,
+        motm_voting_ends_at,
+        motm_admin_override,
+        motm_announced_at
       FROM match_result
       ORDER BY date DESC NULLS LAST, id DESC
-    `;
-    return rows as MatchResult[];
+    `) as MatchResult[];
+
+    const nowMs = Date.now();
+    const hasDueOpenVote = rows.some(
+      (r) =>
+        r.motm_voting_open &&
+        r.motm_voting_ends_at &&
+        new Date(r.motm_voting_ends_at).getTime() <= nowMs
+    );
+
+    if (hasDueOpenVote) {
+      await finalizeExpiredMotmVotesIfNeeded();
+      rows = (await sql`
+        SELECT
+          id,
+          date,
+          opponent,
+          game_result,
+          goals_fcmierda,
+          goals_opponent,
+          youtube,
+          location,
+          competition,
+          attendance,
+          support_coach,
+          goal_scorers,
+          fcmierda_man_of_the_match,
+          match_summary,
+          motm_voting_enabled,
+          motm_voting_open,
+          motm_voting_ends_at,
+          motm_admin_override,
+          motm_announced_at
+        FROM match_result
+        ORDER BY date DESC NULLS LAST, id DESC
+      `) as MatchResult[];
+    }
+
+    return rows;
   },
   ["results-all-matches"],
   { revalidate: 300, tags: ["results"] }
@@ -79,6 +122,11 @@ type MatchResult = {
   goal_scorers?: GoalScorer[] | string;
   fcmierda_man_of_the_match?: string;
   match_summary?: string;
+  motm_voting_enabled?: boolean;
+  motm_voting_open?: boolean;
+  motm_voting_ends_at?: string | null;
+  motm_admin_override?: boolean;
+  motm_announced_at?: string | null;
 };
 
 // Competition overview types + helpers

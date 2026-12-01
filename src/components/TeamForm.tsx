@@ -31,18 +31,25 @@ export default function TeamForm({ teamId, className = "" }: Props) {
   useEffect(() => {
     let isMounted = true;
 
-    // 1. Hydrate from cache immediately
+    // 1. Hydrate from cache immediately (skip network fetch if cached within last 5 minutes)
     try {
-      const cached = sessionStorage.getItem("fcmierda_team_form_cache");
+      const cached = sessionStorage.getItem("fcmierda_team_form_cache_v2");
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) setResults(parsed);
+        if (Array.isArray(parsed?.results) && parsed.results.length > 0) {
+          setResults(parsed.results);
+          if (typeof parsed.ts === "number" && Date.now() - parsed.ts < 5 * 60 * 1000) {
+            return () => {
+              isMounted = false;
+            };
+          }
+        }
       }
     } catch {
       // ignore
     }
 
-    // 2. Fetch fresh once on mount or when teamId changes
+    // 2. Fetch fresh once on mount or when cache is stale
     (async () => {
       try {
         setError(null);
@@ -57,7 +64,10 @@ export default function TeamForm({ teamId, className = "" }: Props) {
         if (isMounted) {
           setResults(norm);
           try {
-            sessionStorage.setItem("fcmierda_team_form_cache", JSON.stringify(norm));
+            sessionStorage.setItem(
+              "fcmierda_team_form_cache_v2",
+              JSON.stringify({ results: norm, ts: Date.now() })
+            );
           } catch {
             // ignore
           }

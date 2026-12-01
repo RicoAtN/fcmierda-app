@@ -2,27 +2,67 @@ import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 import { logCmsActivity } from "@/lib/cms-logger";
 import { toLongTermAttendanceValue } from "@/lib/long-term-status";
+import {
+  computeMotmVotingDeadline,
+  finalizeExpiredMotmVotesIfNeeded,
+  normalizePersonKey,
+  updateMotmPinCode,
+} from "@/lib/motm-voting";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+async function resolveCanonicalPlayerName(rawName: string): Promise<string> {
+  const trimmed = String(rawName || "").trim();
+  if (!trimmed) return "";
+  try {
+    const rows = (await sql`
+      SELECT player_name
+      FROM player_statistics
+      WHERE player_name IS NOT NULL
+    `) as { player_name: string }[];
+    const key = normalizePersonKey(trimmed);
+    const matched = rows.find((r) => normalizePersonKey(r.player_name) === key);
+    return matched ? String(matched.player_name).trim() : trimmed;
+  } catch {
+    return trimmed;
+  }
+}
 
 // GET: Fetch latest match result or all results if ?all=true
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    if (searchParams.get("all") === "true") {
-      // Return all match results, newest first
-      const rows = await sql`SELECT * FROM match_result ORDER BY id DESC`;
+    const wantAll = searchParams.get("all") === "true";
+
+    let rows = wantAll
+      ? ((await sql`SELECT * FROM match_result ORDER BY id DESC`) as any[])
+      : ((await sql`SELECT * FROM match_result ORDER BY id DESC LIMIT 1`) as any[]);
+
+    // Lazy-finalize only if any returned match has an open vote past its deadline (zero extra DB queries otherwise)
+    const nowMs = Date.now();
+    const hasDueOpenVote = rows.some(
+      (r) =>
+        r.motm_voting_open &&
+        r.motm_voting_ends_at &&
+        new Date(r.motm_voting_ends_at).getTime() <= nowMs
+    );
+
+    if (hasDueOpenVote) {
+      await finalizeExpiredMotmVotesIfNeeded();
+      rows = wantAll
+        ? ((await sql`SELECT * FROM match_result ORDER BY id DESC`) as any[])
+        : ((await sql`SELECT * FROM match_result ORDER BY id DESC LIMIT 1`) as any[]);
+    }
+
+    if (wantAll) {
       return NextResponse.json(rows || [], {
-        headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" },
-      });
-    } else {
-      // Return only the latest match result
-      const rows = await sql`SELECT * FROM match_result ORDER BY id DESC LIMIT 1`;
-      return NextResponse.json(rows[0] || {}, {
-        headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" },
+        headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" },
       });
     }
+    return NextResponse.json(rows[0] || {}, {
+      headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" },
+    });
   } catch (e) {
     console.error("GET /api/match-result error:", e);
     return NextResponse.json(req.nextUrl.searchParams.get("all") === "true" ? [] : {});
@@ -33,9 +73,53 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+
+    // Optional inline update of persistent 4-digit MOTM PIN if passed by admin
+    if (body.motmPinCode && /^\d{4}$/.test(String(body.motmPinCode).trim())) {
+      await updateMotmPinCode(String(body.motmPinCode).trim(), undefined, req).catch((err) => {
+        console.warn("Could not update MOTM PIN inline:", err);
+      });
+    }
+
+    const motmVotingEnabled = body.motmVotingEnabled !== false;
+    const rawManualMotm = String(
+      body.fcmierda_man_of_the_match || body.fcmierdaManOfTheMatch || ""
+    ).trim();
+    const canonicalManualMotm = rawManualMotm
+      ? await resolveCanonicalPlayerName(rawManualMotm)
+      : "";
+
+    const hasManualOverride = canonicalManualMotm.length > 0;
+    const votingEndsAt = motmVotingEnabled
+      ? computeMotmVotingDeadline(
+          body.motmDeadlinePreset || "next_day_12",
+          body.motmCustomEndsAt || null
+        ).toISOString()
+      : null;
+
     const rows = await sql`
       INSERT INTO match_result 
-        (date, opponent, location, competition, attendance, support_coach, goals_fcmierda, goals_opponent, game_result, goal_scorers, timestamp, youtube, fcmierda_man_of_the_match, match_summary)
+        (
+          date,
+          opponent,
+          location,
+          competition,
+          attendance,
+          support_coach,
+          goals_fcmierda,
+          goals_opponent,
+          game_result,
+          goal_scorers,
+          timestamp,
+          youtube,
+          fcmierda_man_of_the_match,
+          match_summary,
+          motm_voting_enabled,
+          motm_voting_open,
+          motm_voting_ends_at,
+          motm_admin_override,
+          motm_announced_at
+        )
       VALUES (
         ${body.date || ""},
         ${body.opponent || ""},
@@ -49,8 +133,13 @@ export async function POST(req: NextRequest) {
         ${JSON.stringify(body.goalScorers || body.goal_scorers || [])}::jsonb,
         ${body.timestamp || ""},
         ${body.youtube || ""},
-        ${body.fcmierda_man_of_the_match || body.fcmierdaManOfTheMatch || ""},
-        ${body.match_summary || body.matchSummary || ""}
+        ${canonicalManualMotm},
+        ${body.match_summary || body.matchSummary || ""},
+        ${motmVotingEnabled},
+        ${motmVotingEnabled},
+        ${votingEndsAt},
+        ${hasManualOverride},
+        ${hasManualOverride ? new Date().toISOString() : null}
       )
       RETURNING id
     `;
@@ -110,7 +199,9 @@ export async function POST(req: NextRequest) {
         date: body.date,
         opponent: opponentName,
         score: `${goalsFc} - ${goalsOpp}`,
-        motm: body.fcmierda_man_of_the_match || body.fcmierdaManOfTheMatch,
+        motm: canonicalManualMotm || (motmVotingEnabled ? "Team Voting Open" : ""),
+        motm_voting_enabled: motmVotingEnabled,
+        motm_voting_ends_at: votingEndsAt,
         competition: body.competition,
       },
       req,
@@ -123,22 +214,59 @@ export async function POST(req: NextRequest) {
       revalidateTag("players", "max");
       revalidatePath("/results");
       revalidatePath("/fixtures");
+      revalidatePath("/team");
+      revalidatePath("/statistics");
       revalidatePath("/");
     } catch {
       // ignore
     }
 
-    return NextResponse.json({ success: true, id: newId });
+    return NextResponse.json({
+      success: true,
+      id: newId,
+      motmVotingEnabled,
+      motmVotingEndsAt: votingEndsAt,
+    });
   } catch (e) {
     console.error("POST /api/match-result error:", e);
     return NextResponse.json({ success: false, error: String(e) }, { status: 500 });
   }
 }
 
-// PUT: Update existing match result
+// PUT: Update existing match result (preserves all motm_votes records permanently)
 export async function PUT(req: NextRequest) {
   try {
     const body = await req.json();
+    const existingRows = (await sql`
+      SELECT
+        fcmierda_man_of_the_match,
+        motm_voting_enabled,
+        motm_voting_open,
+        motm_admin_override
+      FROM match_result
+      WHERE id = ${body.id}
+      LIMIT 1
+    `) as any[];
+
+    const existing = existingRows[0] || {};
+    const rawIncomingMotm = String(
+      body.fcmierda_man_of_the_match ?? body.fcmierdaManOfTheMatch ?? ""
+    ).trim();
+    const canonicalMotm = rawIncomingMotm
+      ? await resolveCanonicalPlayerName(rawIncomingMotm)
+      : "";
+
+    const prevMotm = String(existing.fcmierda_man_of_the_match || "").trim();
+    const motmWasChangedManually =
+      normalizePersonKey(canonicalMotm) !== normalizePersonKey(prevMotm);
+
+    let nextAdminOverride = Boolean(existing.motm_admin_override);
+    if (typeof body.motmAdminOverride === "boolean") {
+      nextAdminOverride = body.motmAdminOverride;
+    } else if (motmWasChangedManually) {
+      nextAdminOverride = canonicalMotm.length > 0;
+    }
+
     await sql`
       UPDATE match_result SET
         date = ${body.date || ""},
@@ -152,7 +280,8 @@ export async function PUT(req: NextRequest) {
         game_result = ${body.gameResult || body.game_result || ""},
         goal_scorers = ${JSON.stringify(body.goal_scorers || body.goalScorers || [])}::jsonb,
         lastEdited = ${body.lastEdited || ""},
-        fcmierda_man_of_the_match = ${body.fcmierda_man_of_the_match || body.fcmierdaManOfTheMatch || ""},
+        fcmierda_man_of_the_match = ${canonicalMotm},
+        motm_admin_override = ${nextAdminOverride},
         youtube = ${body.youtube || ""},
         match_summary = ${body.match_summary || body.matchSummary || ""}
       WHERE id = ${body.id}
@@ -171,7 +300,8 @@ export async function PUT(req: NextRequest) {
         date: body.date,
         opponent: opponentName,
         score: `${goalsFc} - ${goalsOpp}`,
-        motm: body.fcmierda_man_of_the_match || body.fcmierdaManOfTheMatch,
+        motm: canonicalMotm,
+        motm_admin_override: nextAdminOverride,
         competition: body.competition,
       },
       req,
@@ -184,6 +314,8 @@ export async function PUT(req: NextRequest) {
       revalidateTag("players", "max");
       revalidatePath("/results");
       revalidatePath("/fixtures");
+      revalidatePath("/team");
+      revalidatePath("/statistics");
       revalidatePath("/");
     } catch {
       // ignore

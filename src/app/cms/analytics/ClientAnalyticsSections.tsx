@@ -219,7 +219,7 @@ export default function ClientAnalyticsSections({
       <div className="w-full flex items-center justify-center">
         <div
           role="tablist"
-          aria-label="Analytics secties"
+          aria-label="Analytics sections"
           className="flex p-1 rounded-2xl bg-gray-950/90 border border-gray-800 shadow-xl backdrop-blur-md max-w-full overflow-x-auto hide-scrollbar gap-1"
         >
           <button
@@ -240,7 +240,7 @@ export default function ClientAnalyticsSections({
             }`}
           >
             <span className="text-sm">📈</span>
-            <span>Website Bezoekers</span>
+            <span>Website Visitors</span>
             {currentPeriodData.totalViews > 0 && (
               <span className="px-1.5 py-0.5 rounded-full bg-black/40 text-[10px] font-mono text-emerald-200">
                 {currentPeriodData.totalViews}
@@ -266,7 +266,7 @@ export default function ClientAnalyticsSections({
             }`}
           >
             <span className="text-sm">🔔</span>
-            <span>Notificaties &amp; Abonnees</span>
+            <span>Notifications &amp; Subscribers</span>
             <span className="px-1.5 py-0.5 rounded-full bg-black/40 text-[10px] font-mono text-amber-200">
               {pushTotal}
             </span>
@@ -323,7 +323,7 @@ export default function ClientAnalyticsSections({
       </div>
 
       {/* ========================================================================= */}
-      {/* TAB 1: WEBSITE BEZOEKERS & VERKEER                                        */}
+      {/* TAB 1: WEBSITE VISITORS & TRAFFIC                                         */}
       {/* ========================================================================= */}
       {activeTab === "traffic" && (
         <div role="tabpanel" aria-labelledby="tab-traffic" className="w-full flex flex-col gap-6 animate-fade-in">
@@ -331,10 +331,10 @@ export default function ClientAnalyticsSections({
           <div className="p-4 sm:p-5 rounded-2xl bg-gray-950/80 border border-gray-800 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <h2 className={`text-lg sm:text-xl font-bold text-white ${robotoSlab.className}`}>
-                Bezoekersverkeer &amp; Paginastatistieken
+                Visitor Traffic &amp; Page Statistics
               </h2>
               <p className="text-xs text-gray-400 mt-0.5">
-                Privacy-vriendelijke anonieme telemetrie van paginaweergaven en bezochte secties.
+                Privacy-friendly anonymous telemetry of page views and visited sections.
               </p>
             </div>
 
@@ -342,10 +342,10 @@ export default function ClientAnalyticsSections({
             <div className="flex items-center gap-1.5 p-1 rounded-xl bg-gray-900 border border-gray-800">
               {(
                 [
-                  { id: "today", label: "Vandaag" },
-                  { id: "7d", label: "7 Dagen" },
-                  { id: "30d", label: "30 Dagen" },
-                  { id: "all", label: "Totaal" },
+                  { id: "today", label: "Today" },
+                  { id: "7d", label: "7 Days" },
+                  { id: "30d", label: "30 Days" },
+                  { id: "all", label: "All Time" },
                 ] as const
               ).map((f) => (
                 <button
@@ -370,7 +370,7 @@ export default function ClientAnalyticsSections({
             <div className="p-4 sm:p-5 rounded-2xl bg-gray-950/80 border border-emerald-500/30 shadow-lg flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-emerald-400">
-                  Paginabezoeken
+                  Page Views
                 </span>
                 <span className="text-lg">👁️</span>
               </div>
@@ -379,7 +379,7 @@ export default function ClientAnalyticsSections({
                   {currentPeriodData.totalViews}
                 </div>
                 <span className="text-[11px] text-gray-400 block mt-1">
-                  Totale pageviews in deze periode
+                  Total page views in this period
                 </span>
               </div>
             </div>
@@ -388,7 +388,7 @@ export default function ClientAnalyticsSections({
             <div className="p-4 sm:p-5 rounded-2xl bg-gray-950/80 border border-cyan-500/30 shadow-lg flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-cyan-400">
-                  Unieke Bezoekers
+                  Unique Visitors
                 </span>
                 <span className="text-lg">👤</span>
               </div>
@@ -397,7 +397,7 @@ export default function ClientAnalyticsSections({
                   {currentPeriodData.uniqueSessions}
                 </div>
                 <span className="text-[11px] text-gray-400 block mt-1">
-                  Aparte browsersessies
+                  Distinct browser sessions
                 </span>
               </div>
             </div>
@@ -406,7 +406,7 @@ export default function ClientAnalyticsSections({
             <div className="p-4 sm:p-5 rounded-2xl bg-gray-950/80 border border-amber-500/30 shadow-lg flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-amber-400">
-                  Via Push Notificatie
+                  Via Push Alerts
                 </span>
                 <span className="text-lg">📲</span>
               </div>
@@ -415,7 +415,7 @@ export default function ClientAnalyticsSections({
                   {currentPeriodData.pushVisits}
                 </div>
                 <span className="text-[11px] text-gray-400 block mt-1">
-                  Doorkliks via pushberichten
+                  Click-throughs from push alerts
                 </span>
               </div>
             </div>
@@ -424,7 +424,7 @@ export default function ClientAnalyticsSections({
             <div className="p-4 sm:p-5 rounded-2xl bg-gray-950/80 border border-purple-500/30 shadow-lg flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-purple-400">
-                  Mobiele Toestellen
+                  Mobile Devices
                 </span>
                 <span className="text-lg">📱</span>
               </div>
@@ -433,7 +433,7 @@ export default function ClientAnalyticsSections({
                   {currentPeriodData.mobilePercentage}%
                 </div>
                 <span className="text-[11px] text-gray-400 block mt-1">
-                  Smartphones &amp; tablets aandeel
+                  Smartphones &amp; tablets share
                 </span>
               </div>
             </div>
@@ -444,10 +444,10 @@ export default function ClientAnalyticsSections({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className={`text-base sm:text-lg font-bold text-white flex items-center gap-2 ${robotoSlab.className}`}>
-                  <span>📊</span> Bezoekers Tijdlijn (Laatste 14 Dagen)
+                  <span>📊</span> Visitor Timeline (Last 14 Days)
                 </h3>
                 <p className="text-xs text-gray-400">
-                  Dagelijkse weergaven en sessies. Dagen met een 🔔 icoon tonen verzonden push broadcasts.
+                  Daily views and sessions. Days marked with 🔔 indicate sent push broadcasts.
                 </p>
               </div>
 
@@ -458,7 +458,7 @@ export default function ClientAnalyticsSections({
                 </div>
                 <div className="flex items-center gap-1.5 text-cyan-400">
                   <span className="w-2.5 h-2.5 rounded-sm bg-cyan-500" />
-                  <span>Uniek</span>
+                  <span>Unique</span>
                 </div>
               </div>
             </div>
@@ -486,10 +486,10 @@ export default function ClientAnalyticsSections({
                             {day.dayName} {day.dateLabel}
                           </div>
                           <div>👁️ {day.views} pageviews</div>
-                          <div>👤 {day.sessions} unieke sessies</div>
+                          <div>👤 {day.sessions} unique sessions</div>
                           {day.hasPushAlert && (
                             <div className="text-amber-300 font-semibold pt-0.5 border-t border-gray-800">
-                              🔔 {day.pushAlertTitle || "Push alert verzonden"}
+                              🔔 {day.pushAlertTitle || "Push alert sent"}
                             </div>
                           )}
                         </div>
@@ -536,18 +536,18 @@ export default function ClientAnalyticsSections({
               <div className="flex items-center justify-between pb-3 border-b border-gray-800">
                 <div>
                   <h3 className={`text-base font-bold text-white flex items-center gap-2 ${robotoSlab.className}`}>
-                    <span>🏆</span> Populairste Pagina&apos;s
+                    <span>🏆</span> Most Popular Pages
                   </h3>
-                  <p className="text-xs text-gray-400">Welke onderdelen worden het meest bekeken</p>
+                  <p className="text-xs text-gray-400">Which sections visitors view the most</p>
                 </div>
                 <span className="text-xs font-mono text-gray-400">
-                  {currentPeriodData.topPages.length} actieve routes
+                  {currentPeriodData.topPages.length} active routes
                 </span>
               </div>
 
               {currentPeriodData.topPages.length === 0 ? (
                 <div className="p-8 text-center text-xs text-gray-400 bg-gray-900/40 rounded-xl border border-gray-800/80">
-                  Nog geen paginabezoeken gelogd in deze geselecteerde periode.
+                  No page views logged in this selected period yet.
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -601,7 +601,7 @@ export default function ClientAnalyticsSections({
               {/* Device Platforms */}
               <div className="p-5 rounded-2xl bg-gray-950/80 border border-gray-800 shadow-xl space-y-3">
                 <h3 className={`text-base font-bold text-white flex items-center gap-2 ${robotoSlab.className}`}>
-                  <span>📱</span> Apparaten
+                  <span>📱</span> Devices
                 </h3>
 
                 <div className="space-y-2">
@@ -628,13 +628,13 @@ export default function ClientAnalyticsSections({
               {/* Referrers */}
               <div className="p-5 rounded-2xl bg-gray-950/80 border border-gray-800 shadow-xl space-y-3">
                 <h3 className={`text-base font-bold text-white flex items-center gap-2 ${robotoSlab.className}`}>
-                  <span>🌐</span> Herkomst van Bezoekers
+                  <span>🌐</span> Traffic Sources
                 </h3>
 
                 <div className="space-y-2">
                   {currentPeriodData.referrers.length === 0 ? (
                     <p className="text-xs text-gray-500 italic p-3 text-center">
-                      Geen referrer data gelogd.
+                      No referrer data logged.
                     </p>
                   ) : (
                     currentPeriodData.referrers.map((ref) => (
@@ -662,7 +662,7 @@ export default function ClientAnalyticsSections({
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 2: PUSH NOTIFICATIES & ABONNEES                                       */}
+      {/* TAB 2: PUSH NOTIFICATIONS & SUBSCRIBERS                                   */}
       {/* ========================================================================= */}
       {activeTab === "notifications" && (
         <div role="tabpanel" aria-labelledby="tab-notifications" className="w-full flex flex-col gap-6 animate-fade-in">
@@ -670,10 +670,10 @@ export default function ClientAnalyticsSections({
           <div className="p-4 sm:p-5 rounded-2xl bg-gray-950/80 border border-gray-800 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <h2 className={`text-lg sm:text-xl font-bold text-white ${robotoSlab.className}`}>
-                Web Push Audience &amp; Broadcast Telemetrie
+                Web Push Audience &amp; Broadcast Telemetry
               </h2>
               <p className="text-xs text-gray-400 mt-0.5">
-                Volg het aantal geabonneerde supporters en verzonden matchday meldingen.
+                Track subscribed fans and sent matchday push alerts.
               </p>
             </div>
 
@@ -682,7 +682,7 @@ export default function ClientAnalyticsSections({
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-emerald-950/60 transition-all cursor-pointer"
             >
               <span>📢</span>
-              <span>Nieuwe Broadcast Sturen →</span>
+              <span>Send New Broadcast →</span>
             </Link>
           </div>
 
@@ -690,13 +690,13 @@ export default function ClientAnalyticsSections({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             <div className="p-4 rounded-xl bg-gray-950/80 border border-amber-500/40 flex flex-col justify-between">
               <span className="text-xs text-amber-400 font-semibold uppercase tracking-wider">
-                Totale Abonnees
+                Total Subscribers
               </span>
               <div className="flex items-baseline gap-2 mt-2">
                 <span className="text-2xl sm:text-4xl font-black text-white font-mono">
                   {pushTotal}
                 </span>
-                <span className="text-[11px] text-gray-400 font-medium">Actief</span>
+                <span className="text-[11px] text-gray-400 font-medium">Active</span>
               </div>
             </div>
 
@@ -720,7 +720,7 @@ export default function ClientAnalyticsSections({
                 <span className="text-2xl sm:text-3xl font-black text-white font-mono">
                   {deviceBreakdown.android}
                 </span>
-                <span className="text-[11px] text-gray-400 font-medium">Toestellen</span>
+                <span className="text-[11px] text-gray-400 font-medium">Devices</span>
               </div>
             </div>
 
@@ -742,20 +742,20 @@ export default function ClientAnalyticsSections({
             <div className="flex items-center justify-between pb-3 border-b border-gray-800">
               <div>
                 <h3 className={`text-base font-bold text-white flex items-center gap-2 ${robotoSlab.className}`}>
-                  <span>📢</span> Verzonden Push Broadcasts Geschiedenis
+                  <span>📢</span> Sent Push Broadcast History
                 </h3>
                 <p className="text-xs text-gray-400">
-                  Meldingen die via het CMS naar geabonneerde supporters zijn verstuurd.
+                  Alerts sent via the CMS or automated voting to subscribed supporters.
                 </p>
               </div>
               <span className="text-xs font-mono text-gray-400">
-                {trafficData.pushBroadcasts.length} verzonden meldingen
+                {trafficData.pushBroadcasts.length} sent alerts
               </span>
             </div>
 
             {trafficData.pushBroadcasts.length === 0 ? (
               <div className="p-8 text-center text-xs text-gray-400 bg-gray-900/40 rounded-xl border border-gray-800">
-                Nog geen push notificaties uitgezonden via het CMS.
+                No push notifications have been broadcast yet.
               </div>
             ) : (
               <div className="space-y-3">
@@ -768,7 +768,7 @@ export default function ClientAnalyticsSections({
                       <div className="flex items-center gap-2">
                         <span className="text-amber-400 font-bold text-sm">🔔 {b.title}</span>
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800 font-mono">
-                          {b.recipients} ontvangers
+                          {b.recipients} recipients
                         </span>
                       </div>
                       <span className="text-xs font-mono text-gray-400">{b.timestamp}</span>
@@ -781,10 +781,10 @@ export default function ClientAnalyticsSections({
                     )}
 
                     <div className="flex items-center justify-between text-[11px] text-gray-400 pt-1">
-                      <span>Verzonden door: <strong className="text-white">{b.admin}</strong></span>
+                      <span>Sent by: <strong className="text-white">{b.admin}</strong></span>
                       {b.url && (
                         <Link href={b.url} className="text-emerald-400 hover:underline">
-                          Doel: {b.url} →
+                          Target: {b.url} →
                         </Link>
                       )}
                     </div>
@@ -799,20 +799,20 @@ export default function ClientAnalyticsSections({
             <div className="flex items-center justify-between pb-3 border-b border-gray-800">
               <div>
                 <h3 className={`text-base font-bold text-white flex items-center gap-2 ${robotoSlab.className}`}>
-                  <span>📋</span> Recente Aanmeldingen Log
+                  <span>📋</span> Recent Subscriber Registrations
                 </h3>
                 <p className="text-xs text-gray-400">
-                  Laatste 10 abonnees en hun ontvangst gateway (FCM, Apple APNs, WNS).
+                  Latest 10 subscribers and their delivery gateway (FCM, Apple APNs, WNS).
                 </p>
               </div>
               <span className="text-xs font-mono text-gray-400">
-                {recentSubs.length} getoond
+                {recentSubs.length} shown
               </span>
             </div>
 
             {recentSubs.length === 0 ? (
               <div className="p-6 text-center text-gray-400 text-xs bg-gray-900/40 rounded-xl border border-gray-800">
-                Nog geen push notificatie abonnees geregistreerd.
+                No push notification subscribers registered yet.
               </div>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-gray-800">
@@ -820,7 +820,7 @@ export default function ClientAnalyticsSections({
                   <thead className="bg-gray-900/90 text-gray-400 uppercase text-[10px] tracking-wider border-b border-gray-800">
                     <tr>
                       <th className="px-3.5 py-3">Platform</th>
-                      <th className="px-3.5 py-3">Datum &amp; Tijd</th>
+                      <th className="px-3.5 py-3">Date &amp; Time</th>
                       <th className="px-3.5 py-3">Push Gateway</th>
                       <th className="px-3.5 py-3">User-Agent</th>
                       <th className="px-3.5 py-3 text-right">Status</th>
@@ -854,7 +854,7 @@ export default function ClientAnalyticsSections({
                           <td className="px-3.5 py-3 text-right whitespace-nowrap">
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-400 text-[10px] font-bold">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                              <span>Actief</span>
+                              <span>Active</span>
                             </span>
                           </td>
                         </tr>
@@ -869,17 +869,17 @@ export default function ClientAnalyticsSections({
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 3: CMS AUDIT LOGS & BEHEERDERS                                        */}
+      {/* TAB 3: CMS AUDIT LOGS & ADMINS                                            */}
       {/* ========================================================================= */}
       {activeTab === "logs" && (
         <div role="tabpanel" aria-labelledby="tab-logs" className="w-full flex flex-col gap-6 animate-fade-in">
           {/* Header Card */}
           <div className="p-4 sm:p-5 rounded-2xl bg-gray-950/80 border border-gray-800 shadow-xl">
             <h2 className={`text-lg sm:text-xl font-bold text-white ${robotoSlab.className}`}>
-              CMS Activiteitenlogboek &amp; Beheerdersrollen
+              CMS Activity Logs &amp; Admin Roles
             </h2>
             <p className="text-xs text-gray-400 mt-0.5">
-              Volledig audit trail van gemaakte wijzigingen door beheerders en accountpermissies.
+              Complete audit trail of changes made by club admins and account permissions.
             </p>
           </div>
 
@@ -891,7 +891,7 @@ export default function ClientAnalyticsSections({
                   <span>📜</span> CMS Audit Trail
                 </h3>
                 <p className="text-xs text-gray-400">
-                  Wie heeft wedstrijden, spelers, competities of sponsors bewerkt.
+                  Track who edited matches, players, competitions, sponsors, or MOTM votes.
                 </p>
               </div>
               <span className="text-xs font-mono text-gray-400">
@@ -906,10 +906,10 @@ export default function ClientAnalyticsSections({
           <div className="p-5 sm:p-6 rounded-2xl bg-gray-950/80 border border-gray-800 shadow-xl space-y-4">
             <div className="pb-3 border-b border-gray-800">
               <h3 className={`text-base font-bold text-white flex items-center gap-2 ${robotoSlab.className}`}>
-                <span>👥</span> Geregistreerde Beheerders ({admins.length})
+                <span>👥</span> Registered Admins ({admins.length})
               </h3>
               <p className="text-xs text-gray-400">
-                Rollen, verantwoordelijkheden en operationele focus binnen FC Mierda.
+                Roles, responsibilities, and operational focus within FC Mierda.
               </p>
             </div>
 
@@ -972,7 +972,7 @@ export default function ClientAnalyticsSections({
                       </span>
                       <span className="inline-flex items-center gap-1.5 shrink-0 text-emerald-400 font-medium">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                        <span>Actief</span>
+                        <span>Active</span>
                       </span>
                     </div>
                   </div>
@@ -982,7 +982,7 @@ export default function ClientAnalyticsSections({
 
             {/* Admin Management Note */}
             <div className="p-4 rounded-xl bg-gray-900/40 border border-gray-800 flex items-center justify-between text-xs text-gray-300">
-              <span>Voor nieuwe beheerdersaccounts of rolwijzigingen, neem direct contact op met <strong>Rico</strong>.</span>
+              <span>For new admin accounts or role changes, please contact <strong>Rico</strong> directly.</span>
               <span className="px-3 py-1 rounded-full bg-emerald-600 text-white font-bold text-[11px]">
                 Super Admin: Rico
               </span>
@@ -996,21 +996,21 @@ export default function ClientAnalyticsSections({
                 <span>⚡</span> Database &amp; Platform Status
               </h3>
               <p className="text-xs text-gray-400">
-                Live aantal gekoppelde records in de PostgreSQL database.
+                Live count of stored records in the PostgreSQL database.
               </p>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3.5 rounded-xl bg-gray-900/60 border border-gray-800">
-                <span className="text-[11px] text-gray-400 uppercase font-semibold">Wedstrijdverslagen</span>
+                <span className="text-[11px] text-gray-400 uppercase font-semibold">Match Reports</span>
                 <span className="text-2xl font-black text-white font-mono block mt-1">{metrics.totalMatches}</span>
               </div>
               <div className="p-3.5 rounded-xl bg-gray-900/60 border border-gray-800">
-                <span className="text-[11px] text-gray-400 uppercase font-semibold">Spelersprofielen</span>
+                <span className="text-[11px] text-gray-400 uppercase font-semibold">Player Profiles</span>
                 <span className="text-2xl font-black text-white font-mono block mt-1">{metrics.totalPlayers}</span>
               </div>
               <div className="p-3.5 rounded-xl bg-gray-900/60 border border-gray-800">
-                <span className="text-[11px] text-gray-400 uppercase font-semibold">Competities</span>
+                <span className="text-[11px] text-gray-400 uppercase font-semibold">Competitions</span>
                 <span className="text-2xl font-black text-white font-mono block mt-1">{metrics.totalCompetitions}</span>
               </div>
               <div className="p-3.5 rounded-xl bg-gray-900/60 border border-gray-800">

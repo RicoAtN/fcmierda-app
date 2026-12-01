@@ -4,9 +4,9 @@ import Footer from "@/components/Footer";
 import GuideClient from "./GuideClient";
 
 export const metadata: Metadata = {
-  title: "Handleiding & Uitleg | FC Mierda",
+  title: "Website Guide & Tutorial | FC Mierda",
   description:
-    "Stap-voor-stap uitleg over hoe de FC Mierda website werkt voor supporters en kijkers, spelers en team captains.",
+    "Step-by-step guide explaining how the FC Mierda website works for viewers & supporters, players, and team captains.",
 };
 
 export default function GuidePage() {

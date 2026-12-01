@@ -61,7 +61,7 @@ const PAGE_METADATA: Record<string, { label: string; icon: string }> = {
   "/results": { label: "Results & Match Recaps", icon: "⚽" },
   "/team": { label: "Squad & Player Profiles", icon: "👥" },
   "/statistics": { label: "Player Stats & Standings", icon: "📊" },
-  "/guide": { label: "Handleiding & Tutorial", icon: "📖" },
+  "/guide": { label: "Website Guide & Tutorial", icon: "📖" },
   "/rules": { label: "Rules & Fine Pot", icon: "📜" },
   "/cms": { label: "CMS Management Hub", icon: "🎛️" },
   "/cms/nextgamedetails": { label: "CMS: Next Match & Fixtures", icon: "📅" },

@@ -24,27 +24,27 @@ interface SecondaryNavItem {
 const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
   {
     href: "/cms/nextgamedetails",
-    label: "Aankomende Wedstrijd",
-    description: "Tegenstander, datum, tijd & push",
+    label: "Upcoming Match",
+    description: "Opponent, date, kickoff & push alert",
     icon: "📅",
-    stepBadge: "Stap 1",
+    stepBadge: "Step 1",
     accent: "emerald",
   },
   {
     href: "/cms/postmatchresult",
-    label: "Wedstrijduitslag Invoeren",
-    description: "Uitslag, scorers, MOTM & auto-TBD",
+    label: "Post Match Result",
+    description: "Score, scorers, MotM voting & auto-TBD",
     icon: "⚽",
-    stepBadge: "Stap 2",
+    stepBadge: "Step 2",
     accent: "amber",
   },
 ];
 
 const SECONDARY_NAV_ITEMS: SecondaryNavItem[] = [
   { href: "/cms", label: "Management Hub", icon: "🎛️" },
-  { href: "/cms/nextgameplayeravailability", label: "Spelersbeschikbaarheid", icon: "📋" },
-  { href: "/cms/teammanagement", label: "Team & Spelers", icon: "👥" },
-  { href: "/cms/competition", label: "Competities & Standen", icon: "🏆" },
+  { href: "/cms/nextgameplayeravailability", label: "Player Availability", icon: "📋" },
+  { href: "/cms/teammanagement", label: "Team & Players", icon: "👥" },
+  { href: "/cms/competition", label: "Competitions & Standings", icon: "🏆" },
   { href: "/cms/sponsors", label: "Sponsors & Partners", icon: "🤝" },
   { href: "/cms/analytics", label: "Analytics, Logs & Cloud", icon: "📈" },
 ];
@@ -154,7 +154,7 @@ export default function AdminMenuDropdown() {
       {/* Dropdown Navigation Panel */}
       {isOpen && (
         <nav
-          aria-label="Admin navigatie"
+          aria-label="Admin navigation"
           className="fixed inset-x-2.5 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 w-auto sm:w-80 max-h-[calc(100dvh-5rem)] sm:max-h-[85vh] overflow-y-auto overscroll-contain bg-gray-950/98 backdrop-blur-2xl border border-gray-700/90 rounded-2xl shadow-[0_16px_50px_rgba(0,0,0,0.95)] z-50 p-2.5 space-y-1.5"
         >
           {/* Compact User Header */}
@@ -173,7 +173,7 @@ export default function AdminMenuDropdown() {
               type="button"
               onClick={() => setIsOpen(false)}
               className="sm:hidden px-2 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white text-xs font-bold"
-              aria-label="Sluit menu"
+              aria-label="Close menu"
             >
               ✕
             </button>
@@ -182,7 +182,7 @@ export default function AdminMenuDropdown() {
           {/* Primary Weekly Actions */}
           <div className="px-1.5 pt-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-400 flex items-center gap-1">
             <span>⚡</span>
-            <span>Wekelijkse Acties</span>
+            <span>Weekly Actions</span>
           </div>
 
           <div className="space-y-1.5">
@@ -242,7 +242,7 @@ export default function AdminMenuDropdown() {
 
           {/* Secondary Compact Links */}
           <div className="px-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-500">
-            Overig Beheer
+            Other Management
           </div>
 
           <div className="space-y-0.5">
@@ -278,7 +278,7 @@ export default function AdminMenuDropdown() {
             >
               <div className="flex items-center gap-2">
                 <span aria-hidden="true">🚪</span>
-                <span>Uitloggen</span>
+                <span>Log Out</span>
               </div>
               <span className="text-[10px] text-rose-400/80" aria-hidden="true">
                 →

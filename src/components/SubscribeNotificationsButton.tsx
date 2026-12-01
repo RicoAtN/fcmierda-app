@@ -220,18 +220,18 @@ export default function SubscribeNotificationsButton({
                 🔔
               </div>
               <div>
-                <h3 className="text-lg font-bold text-white">Notificatie Beheer</h3>
+                <h3 className="text-lg font-bold text-white">Notification Settings</h3>
                 <div className="flex items-center gap-2 mt-0.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                   <span className="text-xs text-emerald-300 font-semibold capitalize">
-                    Actief op dit apparaat ({device})
+                    Active on this device ({device})
                   </span>
                 </div>
               </div>
             </div>
 
             <p className="text-sm text-gray-300 mb-5 leading-relaxed">
-              Je apparaat is aangemeld voor FC Mierda match alerts, selectie oproepen en uitslagen.
+              Your device is subscribed to FC Mierda match alerts, squad call-ups, and results.
             </p>
 
             {testResult && (
@@ -257,12 +257,12 @@ export default function SubscribeNotificationsButton({
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                     </svg>
-                    <span>Testmelding versturen...</span>
+                    <span>Sending test notification...</span>
                   </>
                 ) : (
                   <>
                     <span>🚀</span>
-                    <span>Stuur een testmelding</span>
+                    <span>Send Test Notification</span>
                   </>
                 )}
               </button>
@@ -279,12 +279,12 @@ export default function SubscribeNotificationsButton({
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                     </svg>
-                    <span>Herstellen &amp; synchroniseren...</span>
+                    <span>Re-syncing subscription...</span>
                   </>
                 ) : (
                   <>
                     <span>🔄</span>
-                    <span>Meldingen opnieuw synchroniseren</span>
+                    <span>Re-sync Notifications</span>
                   </>
                 )}
               </button>
@@ -294,11 +294,11 @@ export default function SubscribeNotificationsButton({
             <div className="bg-black/40 border border-gray-800 rounded-xl p-3.5 text-xs text-gray-400 leading-relaxed">
               <div className="font-semibold text-gray-200 mb-1 flex items-center gap-1.5">
                 <span>💡</span>
-                <span>Ontvang je niks op Android?</span>
+                <span>Not receiving alerts on Android?</span>
               </div>
               <ul className="list-disc list-inside space-y-1 text-gray-400 pl-0.5">
-                <li>Controleer in <strong className="text-gray-300">Android Instellingen &gt; Apps &gt; Chrome &gt; Meldingen</strong> of meldingen zijn toegestaan.</li>
-                <li>Zorg dat de batterijbesparing voor Chrome op &apos;Onbeperkt&apos; of &apos;Geoptimaliseerd&apos; staat zodat meldingen op de achtergrond binnenkomen.</li>
+                <li>Check <strong className="text-gray-300">Android Settings &gt; Apps &gt; Chrome &gt; Notifications</strong> to make sure notifications are allowed.</li>
+                <li>Set Chrome battery usage to &apos;Unrestricted&apos; or &apos;Optimized&apos; so alerts arrive reliably in the background.</li>
               </ul>
             </div>
 
@@ -308,7 +308,7 @@ export default function SubscribeNotificationsButton({
                 onClick={() => setShowManageModal(false)}
                 className="text-xs text-gray-400 hover:text-gray-200 underline cursor-pointer"
               >
-                Sluiten
+                Close
               </button>
             </div>
           </div>

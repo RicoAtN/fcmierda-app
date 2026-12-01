@@ -16,28 +16,28 @@ function getMeterColor(percentage: number): {
     return {
       fillHex: "#f43f5e",
       badgeClass: "bg-rose-950/80 border-rose-500/40 text-rose-300",
-      label: "Kritiek",
+      label: "Critical",
     };
   }
   if (percentage >= 70) {
     return {
       fillHex: "#f59e0b",
       badgeClass: "bg-amber-950/80 border-amber-500/40 text-amber-300",
-      label: "Let op",
+      label: "Warning",
     };
   }
   return {
     fillHex: "#10b981",
     badgeClass: "bg-emerald-950/80 border-emerald-500/40 text-emerald-300",
-    label: "Gezond",
+    label: "Healthy",
   };
 }
 
 function formatResetDate(iso: string | null): string {
-  if (!iso) return "1e van de maand (00:00 UTC)";
+  if (!iso) return "1st of the month (00:00 UTC)";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("nl-NL", {
+  return d.toLocaleDateString("en-US", {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -47,7 +47,7 @@ function formatResetDate(iso: string | null): string {
 function formatTimestamp(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "-";
-  return d.toLocaleTimeString("nl-NL", {
+  return d.toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
@@ -57,7 +57,7 @@ function formatTimestamp(iso: string): string {
 function formatDeployTime(ts: number): string {
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return "-";
-  return d.toLocaleDateString("nl-NL", {
+  return d.toLocaleDateString("en-US", {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -92,7 +92,7 @@ function ResourceMeterCard({ item }: { item: ResourceMetricItem }) {
         className="resource-meter"
         value={clampedValue}
         max={100}
-        aria-label={`${item.label}: ${item.usedFormatted} van ${item.limitFormatted} (${item.percentage.toFixed(1)}%)`}
+        aria-label={`${item.label}: ${item.usedFormatted} of ${item.limitFormatted} (${item.percentage.toFixed(1)}%)`}
         style={{ "--progress-bar-fill": color.fillHex } as React.CSSProperties}
       />
 
@@ -127,13 +127,13 @@ export default function ClientCloudResources({
       const fresh = (await res.json()) as PlatformResourcesSummary;
       setData(fresh);
       setStatusMessage(
-        `Live gegevens bijgewerkt om ${formatTimestamp(fresh.fetchedAt)}`
+        `Live data refreshed at ${formatTimestamp(fresh.fetchedAt)}`
       );
     } catch (err) {
       setRefreshError(
         err instanceof Error
           ? err.message
-          : "Kon live resources niet ophalen."
+          : "Could not fetch live resource metrics."
       );
     } finally {
       setIsRefreshing(false);
@@ -167,8 +167,7 @@ export default function ClientCloudResources({
             </span>
           </div>
           <p className="text-xs text-gray-400 mt-1">
-            Live overzicht van je Neon PostgreSQL en Vercel Hobby limieten. Laatst
-            opgehaald om{" "}
+            Live overview of your Neon PostgreSQL and Vercel Hobby limits. Last fetched at{" "}
             <span className="font-mono text-gray-200">
               {formatTimestamp(data.fetchedAt)}
             </span>
@@ -186,7 +185,7 @@ export default function ClientCloudResources({
             <span className={isRefreshing ? "animate-spin inline-block" : ""}>
               🔄
             </span>
-            <span>{isRefreshing ? "Ophalen..." : "Live vernieuwen"}</span>
+            <span>{isRefreshing ? "Refreshing..." : "Live Refresh"}</span>
           </button>
         </div>
       </div>
@@ -198,7 +197,7 @@ export default function ClientCloudResources({
 
       {refreshError && (
         <div className="p-3.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-xs flex items-center justify-between gap-3">
-          <span>⚠️ Vernieuwen mislukt: {refreshError}</span>
+          <span>⚠️ Refresh failed: {refreshError}</span>
         </div>
       )}
 
@@ -225,7 +224,7 @@ export default function ClientCloudResources({
               <p className="text-xs text-gray-400 mt-0.5">
                 {neon.region ? `${neon.region}` : "AWS EU Central 1"}
                 {neon.pgVersion ? ` · Postgres ${neon.pgVersion}` : ""} ·
-                Maandreset: {formatResetDate(neon.billingResetAt)}
+                Monthly reset: {formatResetDate(neon.billingResetAt)}
               </p>
             </div>
           </div>
@@ -245,7 +244,7 @@ export default function ClientCloudResources({
               />
               {neon.dbOnline
                 ? `Online (${neon.dbLatencyMs ?? "-"} ms)`
-                : "Offline / Geblokkeerd"}
+                : "Offline / Blocked"}
             </span>
             <span
               className={`px-2.5 py-1 rounded-lg border text-xs font-mono font-semibold ${
@@ -277,12 +276,10 @@ export default function ClientCloudResources({
         {/* Base64 photo notice */}
         {neon.base64PhotoCount > 0 && (
           <div className="p-3.5 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-cyan-200 text-xs leading-relaxed">
-            ℹ️ Er staan nog{" "}
-            <strong>{neon.base64PhotoCount} spelerfoto&apos;s</strong> als base64
-            in PostgreSQL. Dankzij de nieuwe CDN-caching op{" "}
-            <code className="text-cyan-100">/api/player-photo</code> en de fix in{" "}
-            <code className="text-cyan-100">/api/player-statistics</code> verbruiken
-            deze nauwelijks nog Neon data-transfer.
+            ℹ️ There are still{" "}
+            <strong>{neon.base64PhotoCount} player photos</strong> stored as base64 in PostgreSQL. Thanks to CDN caching on{" "}
+            <code className="text-cyan-100">/api/player-photo</code> and the fix in{" "}
+            <code className="text-cyan-100">/api/player-statistics</code>, they consume negligible Neon data transfer.
           </div>
         )}
 
@@ -290,21 +287,20 @@ export default function ClientCloudResources({
         {!neon.apiConnected && (
           <div className="p-4 rounded-xl bg-amber-950/30 border border-amber-500/30 text-xs text-amber-200 space-y-1.5">
             <div className="font-bold text-amber-300">
-              🔑 Live Compute &amp; Network Transfer koppelen (NEON_API_KEY)
+              🔑 Connect Live Compute &amp; Network Transfer (NEON_API_KEY)
             </div>
             <p className="text-amber-100/90 leading-relaxed">
               {neon.apiError
-                ? `Neon API fout: ${neon.apiError}. `
-                : "Voeg een Neon API key toe als environment variable "}
+                ? `Neon API error: ${neon.apiError}. `
+                : "Add a Neon API key as environment variable "}
               <code className="px-1.5 py-0.5 rounded bg-black/50 text-emerald-300 font-mono">
                 NEON_API_KEY
               </code>{" "}
-              (in Vercel Settings → Environment Variables én/of{" "}
+              (in Vercel Settings → Environment Variables and/or{" "}
               <code className="px-1.5 py-0.5 rounded bg-black/50 text-emerald-300 font-mono">
                 .env.local
               </code>
-              ) om live Compute CU-hrs, Network Transfer GB en Endpoint-limieten te
-              zien. Live SQL-opslag hieronder werkt al direct.
+              ) to monitor live Compute CU-hrs, Network Transfer GB, and Endpoint limits. Direct SQL storage monitoring below works out of the box.
             </p>
           </div>
         )}
@@ -322,7 +318,7 @@ export default function ClientCloudResources({
           <div className="p-4 rounded-xl bg-gray-900/50 border border-gray-800 space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                ⚡ Compute Endpoints &amp; 0.25 CU Bescherming
+                ⚡ Compute Endpoints &amp; 0.25 CU Cap
               </h4>
               <span className="text-[11px] font-mono text-gray-400">
                 {neon.endpoints.length} endpoints
@@ -341,7 +337,7 @@ export default function ClientCloudResources({
                         {ep.id}
                       </div>
                       <div className="text-[11px] text-gray-400">
-                        Schaal: {ep.minCu}–{ep.maxCu} CU · Auto-suspend:{" "}
+                        Scale: {ep.minCu}–{ep.maxCu} CU · Auto-suspend:{" "}
                         {ep.suspendTimeoutSeconds}s
                       </div>
                     </div>
@@ -364,8 +360,7 @@ export default function ClientCloudResources({
               </div>
             ) : (
               <p className="text-xs text-gray-400">
-                Koppel <code className="text-gray-300">NEON_API_KEY</code> om alle
-                compute endpoints en hun CU-limieten live te tonen.
+                Configure <code className="text-gray-300">NEON_API_KEY</code> to display live compute endpoints and CU caps.
               </p>
             )}
           </div>
@@ -374,10 +369,10 @@ export default function ClientCloudResources({
           <div className="p-4 rounded-xl bg-gray-900/50 border border-gray-800 space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-cyan-400">
-                🗄️ Grootste PostgreSQL Tabellen (Live)
+                🗄️ Largest PostgreSQL Tables (Live)
               </h4>
               <span className="text-[11px] font-mono text-gray-400">
-                Totaal: {neon.pgDatabaseFormatted}
+                Total: {neon.pgDatabaseFormatted}
               </span>
             </div>
 
@@ -393,7 +388,7 @@ export default function ClientCloudResources({
                         {tbl.tableName}
                       </span>
                       <span className="text-[10px] text-gray-500 font-mono shrink-0">
-                        ~{tbl.rowEstimate} rijen
+                        ~{tbl.rowEstimate} rows
                       </span>
                     </div>
                     <span className="font-mono font-bold text-cyan-300 shrink-0">
@@ -404,7 +399,7 @@ export default function ClientCloudResources({
               </div>
             ) : (
               <p className="text-xs text-gray-400">
-                Geen tabelstatistieken beschikbaar.
+                No table statistics available.
               </p>
             )}
           </div>
@@ -432,7 +427,7 @@ export default function ClientCloudResources({
                 </span>
               </div>
               <p className="text-xs text-gray-400 mt-0.5">
-                Periode: {vercel.billingPeriodLabel} · Project:{" "}
+                Period: {vercel.billingPeriodLabel} · Project:{" "}
                 <span className="font-mono text-gray-300">fcmierda-app</span>
               </p>
             </div>
@@ -446,7 +441,7 @@ export default function ClientCloudResources({
                   : "bg-gray-900 border-gray-700 text-gray-400"
               }`}
             >
-              Blob: {vercel.blobConnected ? `${vercel.blobFileCount} files` : "Niet gekoppeld"}
+              Blob: {vercel.blobConnected ? `${vercel.blobFileCount} files` : "Not connected"}
             </span>
             <a
               href="https://vercel.com/dashboard/usage"
@@ -463,12 +458,12 @@ export default function ClientCloudResources({
         {!vercel.apiConnected && (
           <div className="p-4 rounded-xl bg-cyan-950/30 border border-cyan-500/30 text-xs text-cyan-100 space-y-1.5">
             <div className="font-bold text-cyan-300">
-              🔑 Live Vercel Bandwidth, Functions &amp; Deployments koppelen (VERCEL_API_TOKEN)
+              🔑 Connect Live Vercel Bandwidth, Functions &amp; Deployments (VERCEL_API_TOKEN)
             </div>
             <p className="text-cyan-100/90 leading-relaxed">
               {vercel.apiError
-                ? `Vercel API melding: ${vercel.apiError}. `
-                : "Vercel Blob Storage is al live gekoppeld. Voor live Fast Data Transfer (100 GB), Function Invocations (1M), Fluid CPU en recente deployments: maak een token aan op "}
+                ? `Vercel API notice: ${vercel.apiError}. `
+                : "Vercel Blob Storage is already connected live. For live Fast Data Transfer (100 GB), Function Invocations (1M), Fluid CPU, and recent deployments: create a token at "}
               <a
                 href="https://vercel.com/account/tokens"
                 target="_blank"
@@ -477,11 +472,11 @@ export default function ClientCloudResources({
               >
                 vercel.com/account/tokens
               </a>{" "}
-              en voeg{" "}
+              and add{" "}
               <code className="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">
                 VERCEL_API_TOKEN
               </code>{" "}
-              toe aan je Vercel Environment Variables (en lokaal in{" "}
+              to your Vercel Environment Variables (and locally in{" "}
               <code className="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">
                 .env.local
               </code>
@@ -502,10 +497,10 @@ export default function ClientCloudResources({
           <div className="p-4 rounded-xl bg-gray-900/50 border border-gray-800 space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-cyan-400">
-                🚀 Recente Vercel Deployments
+                🚀 Recent Vercel Deployments
               </h4>
               <span className="text-[11px] font-mono text-gray-400">
-                Laatste {vercel.recentDeployments.length}
+                Latest {vercel.recentDeployments.length}
               </span>
             </div>
 
@@ -572,4 +567,3 @@ export default function ClientCloudResources({
     </div>
   );
 }
-

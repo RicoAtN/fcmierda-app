@@ -187,7 +187,7 @@ async function fetchNeonApiMetrics(apiKey: string) {
     projects[0];
 
   if (!target) {
-    throw new Error("Geen Neon project gevonden voor deze API key.");
+    throw new Error("No Neon project found for this API key.");
   }
 
   const [projRes, epRes] = await Promise.all([
@@ -268,7 +268,7 @@ async function collectNeonResources(): Promise<NeonResourceSummary> {
     fetchDirectPostgresStats(),
     apiKey
       ? fetchNeonApiMetrics(apiKey).catch((err: unknown) => ({
-          error: err instanceof Error ? err.message : "Neon API fout",
+          error: err instanceof Error ? err.message : "Neon API error",
         }))
       : Promise.resolve(null),
   ]);
@@ -296,7 +296,7 @@ async function collectNeonResources(): Promise<NeonResourceSummary> {
           usedFormatted: formatBytes(storageBytes),
           limitFormatted: "1.00 GB",
           percentage: clampPct(storageBytes, NEON_FREE_STORAGE_BYTES),
-          note: "Gemeten rechtstreeks via PostgreSQL",
+          note: "Measured directly via PostgreSQL",
         },
       ],
       activeHours: null,
@@ -328,7 +328,7 @@ async function collectNeonResources(): Promise<NeonResourceSummary> {
     (Number(q.data_transfer_bytes) > 0 && Number(q.data_transfer_bytes) < NEON_FREE_TRANSFER_BYTES) ||
     (Number(q.compute_time_seconds) > 0 && Number(q.compute_time_seconds) < NEON_FREE_COMPUTE_HOURS * 3600)
   ) {
-    customQuotaWarning = `Let op: Er staat een aangepaste API-limiet lager dan de Free Tier actief (${
+    customQuotaWarning = `Warning: A custom API limit lower than the Free Tier is active (${
       q.data_transfer_bytes ? `transfer ${formatBytes(q.data_transfer_bytes)}` : ""
     }${q.compute_time_seconds ? ` compute ${(Number(q.compute_time_seconds) / 3600).toFixed(1)} CU-hrs` : ""}).`;
   }
@@ -353,7 +353,7 @@ async function collectNeonResources(): Promise<NeonResourceSummary> {
       usedFormatted: `${computeHours.toFixed(2)} CU-hrs`,
       limitFormatted: `${NEON_FREE_COMPUTE_HOURS} CU-hrs`,
       percentage: clampPct(computeHours, NEON_FREE_COMPUTE_HOURS),
-      note: `${activeHours.toFixed(1)} actieve uren deze maand`,
+      note: `${activeHours.toFixed(1)} active hours this month`,
     },
     {
       key: "transfer",
@@ -364,7 +364,7 @@ async function collectNeonResources(): Promise<NeonResourceSummary> {
       usedFormatted: formatBytes(transferBytes),
       limitFormatted: "5.00 GB",
       percentage: clampPct(transferBytes, NEON_FREE_TRANSFER_BYTES),
-      note: "Reset op 1e van de maand (00:00 UTC)",
+      note: "Resets on the 1st of the month (00:00 UTC)",
     },
     {
       key: "storage",
@@ -376,8 +376,8 @@ async function collectNeonResources(): Promise<NeonResourceSummary> {
       limitFormatted: "1.00 GB",
       percentage: clampPct(storageBytes, NEON_FREE_STORAGE_BYTES),
       note: pgStats.pgDatabaseBytes
-        ? `Database grootte: ${formatBytes(pgStats.pgDatabaseBytes)}`
-        : "Inclusief branches & historie",
+        ? `Database size: ${formatBytes(pgStats.pgDatabaseBytes)}`
+        : "Includes branches & history",
     },
   ];
 
@@ -407,7 +407,7 @@ async function collectVercelBlobStats() {
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     return {
       blobConnected: false,
-      blobError: "BLOB_READ_WRITE_TOKEN niet geconfigureerd",
+      blobError: "BLOB_READ_WRITE_TOKEN not configured",
       blobFileCount: 0,
       blobBytes: 0,
     };
@@ -436,7 +436,7 @@ async function collectVercelBlobStats() {
   } catch (err) {
     return {
       blobConnected: false,
-      blobError: err instanceof Error ? err.message : "Kon Vercel Blob niet uitlezen",
+      blobError: err instanceof Error ? err.message : "Could not read Vercel Blob storage",
       blobFileCount: 0,
       blobBytes: 0,
     };
@@ -486,7 +486,7 @@ async function collectVercelApiStats(token: string, teamId: string, projectId: s
       }
     }
   } else if (chargesRes.status === 401 || chargesRes.status === 403) {
-    apiError = `Vercel API token mist rechten (HTTP ${chargesRes.status})`;
+    apiError = `Vercel API token lacks permissions (HTTP ${chargesRes.status})`;
   }
 
   const metrics: ResourceMetricItem[] = [];
@@ -549,7 +549,7 @@ async function collectVercelApiStats(token: string, teamId: string, projectId: s
       branch: String(d.meta?.githubCommitRef || "main"),
     }));
   } else if (!apiError && (depsRes.status === 401 || depsRes.status === 403)) {
-    apiError = `Vercel Deployments API fout (HTTP ${depsRes.status})`;
+    apiError = `Vercel Deployments API error (HTTP ${depsRes.status})`;
   }
 
   return {
@@ -566,14 +566,14 @@ async function collectVercelResources(): Promise<VercelResourceSummary> {
   const projectId = process.env.VERCEL_PROJECT_ID?.trim() || DEFAULT_VERCEL_PROJECT_ID;
 
   const now = new Date();
-  const billingPeriodLabel = now.toLocaleDateString("nl-NL", { month: "long", year: "numeric" });
+  const billingPeriodLabel = now.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
   const [blobStats, apiStats] = await Promise.all([
     collectVercelBlobStats(),
     token
       ? collectVercelApiStats(token, teamId, projectId).catch((err: unknown) => ({
           apiConnected: false,
-          apiError: err instanceof Error ? err.message : "Vercel API fout",
+          apiError: err instanceof Error ? err.message : "Vercel API error",
           metrics: [] as ResourceMetricItem[],
           recentDeployments: [] as VercelDeploymentInfo[],
         }))
@@ -594,7 +594,7 @@ async function collectVercelResources(): Promise<VercelResourceSummary> {
     usedFormatted: formatBytes(blobStats.blobBytes),
     limitFormatted: "1.00 GB",
     percentage: clampPct(blobStats.blobBytes, VERCEL_BLOB_FREE_BYTES),
-    note: `${blobStats.blobFileCount} opgeslagen media-bestanden (live)`,
+    note: `${blobStats.blobFileCount} stored media files (live)`,
   };
 
   return {

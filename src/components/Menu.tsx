@@ -29,7 +29,7 @@ export default function Menu() {
 
   return (
     <nav
-      aria-label="Hoofdnavigatie"
+      aria-label="Main navigation"
       className="absolute top-0 left-0 w-full flex items-center justify-between py-3 sm:py-4 md:py-6 z-40 px-2 sm:px-4 md:px-8 max-w-7xl mx-auto right-0"
     >
       {/* Left side controls */}
@@ -103,8 +103,8 @@ export default function Menu() {
         <Link
           href="/guide"
           aria-current={isGuideActive ? "page" : undefined}
-          aria-label="Website Guide & Handleiding"
-          title="Website Guide & Handleiding"
+          aria-label="Website Guide & Tutorial"
+          title="Website Guide & Tutorial"
           className="relative flex flex-col items-center group -mt-1 focus-visible:outline-2 focus-visible:outline-emerald-400 rounded-full shrink-0"
         >
           <div

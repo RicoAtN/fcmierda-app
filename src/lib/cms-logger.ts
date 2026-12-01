@@ -9,7 +9,8 @@ export type CmsModule =
   | "competition"
   | "sponsor"
   | "attendance"
-  | "push_broadcast";
+  | "push_broadcast"
+  | "motm_voting";
 
 export interface LogCmsActivityParams {
   action_type: CmsActionType;

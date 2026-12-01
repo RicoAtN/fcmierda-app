@@ -4,6 +4,7 @@ import Image from "next/image";
 import { robotoSlab, montserrat } from "@/lib/fonts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import MotmVotingSection from "@/components/MotmVotingSection";
 
 export type PlayerMapData = {
   id: string;
@@ -37,6 +38,11 @@ type MatchResult = {
   fcmierda_man_of_the_match_id?: string;
   match_summary?: string;
   matchSummary?: string;
+  motm_voting_enabled?: boolean;
+  motm_voting_open?: boolean;
+  motm_voting_ends_at?: string | null;
+  motm_admin_override?: boolean;
+  motm_announced_at?: string | null;
 };
 
 const playerNameToIdMap: { [key: string]: number } = {
@@ -525,6 +531,20 @@ export default function ClientMatchResults({
     }
   }
 
+  const handleMotmWinnerResolved = React.useCallback(
+    (resolvedWinner: string) => {
+      if (!resolvedWinner || !selectedId) return;
+      setResultsList((prev) =>
+        prev.map((m) =>
+          m.id === selectedId && m.fcmierda_man_of_the_match !== resolvedWinner
+            ? { ...m, fcmierda_man_of_the_match: resolvedWinner, motm_voting_open: false }
+            : m
+        )
+      );
+    },
+    [selectedId]
+  );
+
   const displayedResults = React.useMemo(() => {
     return filteredResults.slice(0, visibleCount);
   }, [filteredResults, visibleCount]);
@@ -656,7 +676,14 @@ export default function ClientMatchResults({
                             {result.date ? formatShortDate(result.date) : "-"}
                           </td>
                           <td className="px-3.5 text-white font-medium align-middle truncate">
-                            {result.opponent ?? "-"}
+                            <span className="inline-flex items-center gap-1.5 max-w-full">
+                              <span className="truncate">{result.opponent ?? "-"}</span>
+                              {result.motm_voting_open && (
+                                <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[10px] font-bold">
+                                  🗳️ Vote!
+                                </span>
+                              )}
+                            </span>
                           </td>
                           <td className="px-3.5 align-middle">
                             {lower === "win" && (
@@ -737,8 +764,13 @@ export default function ClientMatchResults({
                     >
                       <div className="flex justify-between items-center gap-2">
                         <div className="min-w-0 flex-1">
-                          <div className="text-sm font-bold text-white truncate">
-                            {result.opponent ?? "-"}
+                          <div className="text-sm font-bold text-white truncate flex items-center gap-1.5">
+                            <span className="truncate">{result.opponent ?? "-"}</span>
+                            {result.motm_voting_open && (
+                              <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[10px] font-bold">
+                                🗳️ Vote!
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] text-gray-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
                             <span>{result.date ? formatShortDate(result.date) : "-"}</span>
@@ -933,99 +965,116 @@ export default function ClientMatchResults({
               )}
             </div>
 
-            {/* Subtle Centered Clickable Man of the Match Card */}
-            {selectedResult.fcmierda_man_of_the_match && (() => {
-              const rawMotm = selectedResult.fcmierda_man_of_the_match.trim();
-              const motmName = rawMotm;
-              const motmKey = motmName.toLowerCase();
-              const cleanMotmKey = motmKey.replace(/[^\p{L}\p{N}]/gu, "");
+            {/* Man of the Match: Interactive Team Voting & Top 3 Podium for enabled matches, or Classic Card for historical matches */}
+            {selectedResult.motm_voting_enabled ? (
+              <MotmVotingSection
+                matchId={selectedResult.id}
+                opponent={selectedResult.opponent}
+                initialVotingOpen={selectedResult.motm_voting_open}
+                initialVotingEndsAt={selectedResult.motm_voting_ends_at}
+                initialAdminOverride={selectedResult.motm_admin_override}
+                initialWinner={selectedResult.fcmierda_man_of_the_match}
+                attendance={safeArray(selectedResult.attendance)}
+                supportCoach={safeArray(selectedResult.support_coach)}
+                playerMap={clientPlayerMap}
+                motmPhotoMap={motmPhotoMap}
+                getFallbackPlayerId={getPlayerId}
+                onWinnerResolved={handleMotmWinnerResolved}
+              />
+            ) : (
+              selectedResult.fcmierda_man_of_the_match && (() => {
+                const rawMotm = selectedResult.fcmierda_man_of_the_match.trim();
+                const motmName = rawMotm;
+                const motmKey = motmName.toLowerCase();
+                const cleanMotmKey = motmKey.replace(/[^\p{L}\p{N}]/gu, "");
 
-              const playerData =
-                clientPlayerMap[motmKey] ||
-                clientPlayerMap[cleanMotmKey] ||
-                Object.values(clientPlayerMap).find((p) => {
-                  const pKey = p.name.toLowerCase();
-                  const pClean = pKey.replace(/[^\p{L}\p{N}]/gu, "");
-                  return (
-                    pKey === motmKey ||
-                    pClean === cleanMotmKey ||
-                    pKey.startsWith(motmKey) ||
-                    motmKey.startsWith(pKey) ||
-                    (cleanMotmKey.length >= 3 && (pClean.startsWith(cleanMotmKey) || cleanMotmKey.startsWith(pClean)))
-                  );
-                });
+                const playerData =
+                  clientPlayerMap[motmKey] ||
+                  clientPlayerMap[cleanMotmKey] ||
+                  Object.values(clientPlayerMap).find((p) => {
+                    const pKey = p.name.toLowerCase();
+                    const pClean = pKey.replace(/[^\p{L}\p{N}]/gu, "");
+                    return (
+                      pKey === motmKey ||
+                      pClean === cleanMotmKey ||
+                      pKey.startsWith(motmKey) ||
+                      motmKey.startsWith(pKey) ||
+                      (cleanMotmKey.length >= 3 && (pClean.startsWith(cleanMotmKey) || cleanMotmKey.startsWith(pClean)))
+                    );
+                  });
 
-              const motmId = playerData?.id ?? getPlayerId(motmName);
-              const motmPhoto =
-                motmPhotoMap[motmKey] ||
-                (cleanMotmKey ? motmPhotoMap[cleanMotmKey] : undefined) ||
-                playerData?.photo;
+                const motmId = playerData?.id ?? getPlayerId(motmName);
+                const motmPhoto =
+                  motmPhotoMap[motmKey] ||
+                  (cleanMotmKey ? motmPhotoMap[cleanMotmKey] : undefined) ||
+                  playerData?.photo;
 
-              const getInitials = (name: string) => {
-                const clean = name.replace(/[^\p{L}\p{N}\s]/gu, "").trim();
-                if (!clean) return "⭐";
-                const parts = clean.split(/\s+/).filter(Boolean);
-                if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-                return (parts[0][0] + parts[1][0]).toUpperCase();
-              };
+                const getInitials = (name: string) => {
+                  const clean = name.replace(/[^\p{L}\p{N}\s]/gu, "").trim();
+                  if (!clean) return "⭐";
+                  const parts = clean.split(/\s+/).filter(Boolean);
+                  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+                  return (parts[0][0] + parts[1][0]).toUpperCase();
+                };
 
-              const cardContent = (
-                <>
-                  {/* Compact MOTM Avatar */}
-                  <div className="shrink-0 relative">
-                    {motmPhoto ? (
-                      <div className="w-12 h-12 sm:w-14 sm:h-14 relative rounded-full overflow-hidden border-2 border-amber-400/70 shadow-md bg-gray-950 group-hover:scale-105 group-hover:border-amber-300 transition-transform duration-200">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={motmPhoto}
-                          alt={motmName}
-                          className="w-full h-full object-cover"
-                          style={{ objectPosition: "center 35%" }}
-                        />
-                      </div>
-                    ) : (
-                      <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-amber-950/70 border-2 border-amber-400/70 flex items-center justify-center text-sm sm:text-base font-black font-mono text-amber-300 shadow-md group-hover:scale-105 group-hover:border-amber-300 transition-transform duration-200">
-                        {getInitials(motmName)}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* MOTM Text Details */}
-                  <div className="flex flex-col items-start text-left min-w-0">
-                    <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-amber-400 uppercase tracking-wider">
-                      <span>⭐</span>
-                      <span>Man of the Match</span>
-                    </div>
-                    <div className="text-base sm:text-lg font-black text-white group-hover:text-amber-200 transition-colors truncate mt-0.5 flex items-center gap-1.5">
-                      <span>{motmName}</span>
-                      {playerData?.number && (
-                        <span className="text-xs font-mono font-bold text-amber-300/90 bg-black/50 px-2 py-0.5 rounded-md border border-amber-400/30">
-                          #{playerData.number}
-                        </span>
+                const cardContent = (
+                  <>
+                    {/* Compact MOTM Avatar */}
+                    <div className="shrink-0 relative">
+                      {motmPhoto ? (
+                        <div className="w-12 h-12 sm:w-14 sm:h-14 relative rounded-full overflow-hidden border-2 border-amber-400/70 shadow-md bg-gray-950 group-hover:scale-105 group-hover:border-amber-300 transition-transform duration-200">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={motmPhoto}
+                            alt={motmName}
+                            className="w-full h-full object-cover"
+                            style={{ objectPosition: "center 35%" }}
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-amber-950/70 border-2 border-amber-400/70 flex items-center justify-center text-sm sm:text-base font-black font-mono text-amber-300 shadow-md group-hover:scale-105 group-hover:border-amber-300 transition-transform duration-200">
+                          {getInitials(motmName)}
+                        </div>
                       )}
                     </div>
-                  </div>
-                </>
-              );
 
-              if (motmId !== undefined) {
-                return (
-                  <Link
-                    href={`/team?playerId=${motmId}#player-bio`}
-                    className="group mb-6 p-3.5 sm:p-4 rounded-2xl bg-amber-950/20 hover:bg-amber-950/35 border border-amber-500/25 hover:border-amber-400/50 flex items-center justify-center gap-3 sm:gap-4 text-center shadow-md hover:shadow-amber-500/10 max-w-md mx-auto transition-all duration-200 cursor-pointer"
-                    title={`View ${motmName}'s bio`}
-                  >
-                    {cardContent}
-                  </Link>
+                    {/* MOTM Text Details */}
+                    <div className="flex flex-col items-start text-left min-w-0">
+                      <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-amber-400 uppercase tracking-wider">
+                        <span>⭐</span>
+                        <span>Man of the Match</span>
+                      </div>
+                      <div className="text-base sm:text-lg font-black text-white group-hover:text-amber-200 transition-colors truncate mt-0.5 flex items-center gap-1.5">
+                        <span>{motmName}</span>
+                        {playerData?.number && (
+                          <span className="text-xs font-mono font-bold text-amber-300/90 bg-black/50 px-2 py-0.5 rounded-md border border-amber-400/30">
+                            #{playerData.number}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </>
                 );
-              }
 
-              return (
-                <div className="mb-6 p-3.5 sm:p-4 rounded-2xl bg-amber-950/20 border border-amber-500/25 flex items-center justify-center gap-3 sm:gap-4 text-center shadow-md max-w-md mx-auto">
-                  {cardContent}
-                </div>
-              );
-            })()}
+                if (motmId !== undefined) {
+                  return (
+                    <Link
+                      href={`/team?playerId=${motmId}#player-bio`}
+                      className="group mb-6 p-3.5 sm:p-4 rounded-2xl bg-amber-950/20 hover:bg-amber-950/35 border border-amber-500/25 hover:border-amber-400/50 flex items-center justify-center gap-3 sm:gap-4 text-center shadow-md hover:shadow-amber-500/10 max-w-md mx-auto transition-all duration-200 cursor-pointer"
+                      title={`View ${motmName}'s bio`}
+                    >
+                      {cardContent}
+                    </Link>
+                  );
+                }
+
+                return (
+                  <div className="mb-6 p-3.5 sm:p-4 rounded-2xl bg-amber-950/20 border border-amber-500/25 flex items-center justify-center gap-3 sm:gap-4 text-center shadow-md max-w-md mx-auto">
+                    {cardContent}
+                  </div>
+                );
+              })()
+            )}
 
             {/* YouTube Video Highlight */}
             {selectedResult.youtube && (

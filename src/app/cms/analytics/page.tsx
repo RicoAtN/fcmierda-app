@@ -176,21 +176,21 @@ export default async function AnalyticsPage() {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gray-900/90 hover:bg-gray-800 border border-gray-700 text-xs sm:text-sm font-semibold text-gray-200 hover:text-emerald-300 transition-all shadow-sm"
           >
             <span>←</span>
-            <span>Terug naar CMS</span>
+            <span>Back to CMS</span>
           </Link>
 
           <span className="text-xs font-mono text-emerald-400 bg-emerald-950/80 px-3 py-1 rounded-full border border-emerald-500/30 font-bold">
-            Live Telemetrie Hub
+            Live Telemetry Hub
           </span>
         </div>
 
         {/* Hero Header */}
         <div className="max-w-3xl w-full text-center mb-8 sm:mb-10">
           <h1 className={`text-3xl sm:text-5xl font-extrabold text-white tracking-tight mb-3 drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] ${robotoSlab.className}`}>
-            Website Analytics &amp; Statistieken
+            Website Analytics &amp; Insights
           </h1>
           <p className="text-sm sm:text-base md:text-lg text-gray-200 font-medium max-w-2xl mx-auto leading-relaxed">
-            Inzicht in websitebezoekers, populaire pagina&apos;s, apparaten, web push notificatie-abonnees en beheerdersactiviteiten.
+            Insights into website visitors, popular pages, devices, web push subscribers, admin activity, and cloud resource usage.
           </p>
         </div>
 

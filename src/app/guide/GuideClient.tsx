@@ -36,163 +36,191 @@ const ROLE_ORDER: GuideRole[] = ["viewers", "players", "captains"];
 const ROLE_CONFIGS: Record<GuideRole, RoleConfig> = {
   viewers: {
     id: "viewers",
-    tabLabel: "Kijkers & Supporters",
-    shortLabel: "Kijkers",
+    tabLabel: "Viewers & Supporters",
+    shortLabel: "Viewers",
     icon: "👀",
     accentBg: "bg-emerald-600",
     accentBorder: "border-emerald-500/40",
     hoverBorder: "hover:border-emerald-500/50",
     accentText: "text-emerald-300",
     badgeClass: "bg-emerald-950/80 border-emerald-500/40 text-emerald-300",
-    headline: "Welkom supporter! Zo volg je FC Mierda op de voet",
+    headline: "Welcome supporter! Follow FC Mierda every matchday",
     intro:
-      "Of je nu langs de lijn staat of vanaf de bank meekijkt: hier vind je direct wanneer we spelen, wat de uitslagen zijn en wie de sterren van de avond waren.",
+      "Whether you are cheering from the sideline or following from home, here is where to find upcoming fixtures, match results, highlights, and Man of the Match voting.",
     steps: [
       {
         icon: "🏠",
-        title: "Home & Recente Vorm",
-        badge: "Startpagina",
+        title: "Home & Recent Form",
+        badge: "Home Page",
         summary:
-          "Op de homepagina zie je in één oogopslag de eerstvolgende wedstrijd, onze recente vorm (W/D/L van de laatste 5 duels), de prijzenkast en onze sponsors.",
+          "See the next scheduled match, our recent form (W/D/L across the last 5 matches), trophy cabinet, and club sponsors at a glance.",
         bullets: [
-          "Klik op de Next Fixture-kaart om direct naar de volledige wedstrijddetails te gaan.",
-          "Met de luidspreker-knop linksboven kun je de clubmuziek aan- of uitzetten.",
+          "Click the Next Fixture tile to jump directly to full matchday details.",
+          "Use the speaker icon in the top-left corner to mute or unmute the club anthem.",
         ],
         href: "/",
-        linkLabel: "Naar Home →",
+        linkLabel: "Go to Home →",
       },
       {
         icon: "📅",
         title: "Fixtures & Matchday Info",
-        badge: "Programma",
+        badge: "Schedule",
         summary:
-          "Bekijk datum, aftraptijd, verzameltijd (altijd 30 minuten voor aftrap), de onderlinge historie (H2H) tegen de tegenstander en wie er aanwezig zijn.",
+          "Check match date, kickoff time, gathering time (always 30 minutes before kickoff), head-to-head history against the opponent, and live squad attendance.",
         bullets: [
-          "Klik op de locatie-knop om het adres direct in Google Maps te openen.",
-          "Staat er TBD? Dan wachten we nog op het definitieve schema van Powerleague.",
+          "Click the venue location to open directions directly in Google Maps.",
+          "Seeing TBD? We are waiting for the official Powerleague schedule to be published.",
         ],
         href: "/fixtures",
-        linkLabel: "Bekijk Fixtures →",
+        linkLabel: "View Fixtures →",
       },
       {
         icon: "⚽",
-        title: "Results & Wedstrijdverslagen",
-        badge: "Uitslagen",
+        title: "Results & Match Recaps",
+        badge: "Results",
         summary:
-          "Alle gespeelde wedstrijden met eindstand, doelpuntenmakers, assists, Man of the Match, korte samenvatting en YouTube-highlights.",
+          "Browse every played match with final scores, goal scorers, assists, Man of the Match Top 3 podium, match recaps, and YouTube highlights.",
         bullets: [
-          "Filter per competitie of bekijk onze historische balans tegen specifieke tegenstanders.",
-          "Klik op een speler bij een doelpunt of MOTM om direct zijn profiel te bekijken.",
+          "Filter by competition or explore our all-time record against specific opponents.",
+          "Click any player's name on a goal or Man of the Match card to open their bio.",
         ],
         href: "/results",
-        linkLabel: "Bekijk Results →",
+        linkLabel: "View Results →",
+      },
+      {
+        icon: "🗳️",
+        title: "Vote for Man of the Match (1.5x Weight!)",
+        badge: "Supporter Vote",
+        summary:
+          "Attended the match on the sideline as a supporter or coach? As soon as the match result is posted, you can vote for FC Mierda's Man of the Match!",
+        bullets: [
+          "Votes from attending supporters and coaches count 1.5x (1.5 points vs 1 point for players) — making your vote decisive in tight races.",
+          "Tap 'Vote MotM' on the Results page and enter the 4-digit PIN once (your device remembers it automatically; ask Jordy, Alon, Victor, or Rico if you don't have it).",
+          "Once everyone present has voted — or by 12:00 PM the next day — the winner and Top 3 podium are announced automatically!",
+        ],
+        href: "/results",
+        linkLabel: "Go to Voting →",
       },
       {
         icon: "👥",
-        title: "Selectie & Statistieken",
+        title: "Squad & Statistics",
         badge: "Team & Stats",
         summary:
-          "Leer alle spelers kennen via hun persoonlijke spelerskaart en volg de topscorers, assistkoningen en clean sheets.",
+          "Get to know the squad through individual player cards and track top goal scorers, assist leaders, clean sheets, and Man of the Match awards.",
         bullets: [
-          "Op Team zie je rugnummers, callsigns, posities en bio's van de volledige selectie.",
-          "Op Statistics kun je zowel All-Time als per losse competitie filteren.",
+          "Visit Team to view jersey numbers, callsigns, positions, and player bios.",
+          "Visit Statistics to filter all-time records or individual competition seasons.",
         ],
         href: "/team",
-        linkLabel: "Ontmoet het Team →",
+        linkLabel: "Meet the Team →",
       },
       {
         icon: "🔔",
-        title: "Gratis Push Meldingen",
+        title: "Free Push Notifications",
         badge: "Matchday Alerts",
         summary:
-          "Ontvang automatisch een melding op je telefoon of desktop zodra de nieuwe wedstrijd bekend is of wanneer een uitslag online staat.",
+          "Receive instant alerts on your phone or desktop as soon as the next match is scheduled, a result is posted, or Man of the Match voting opens and closes.",
         bullets: [
-          "Android & Desktop: klik op 'Notify Me / Set Notification' en sta meldingen toe.",
-          "iPhone / iPad (Safari): tik eerst op Deel (⬆️) → 'Zet op beginscherm', open de app vanaf je homescreen en zet daarna meldingen aan.",
+          "Android & Desktop: click 'Enable Match Notifications' and allow alerts.",
+          "iPhone / iPad (Safari): tap Share (⬆️) → 'Add to Home Screen', open FC Mierda from your Home Screen, then enable notifications.",
         ],
         href: "/fixtures",
-        linkLabel: "Meldingen instellen →",
+        linkLabel: "Enable Notifications →",
       },
     ],
   },
   players: {
     id: "players",
-    tabLabel: "Spelers",
-    shortLabel: "Spelers",
+    tabLabel: "Players",
+    shortLabel: "Players",
     icon: "⚽",
     accentBg: "bg-cyan-600",
     accentBorder: "border-cyan-500/40",
     hoverBorder: "hover:border-cyan-500/50",
     accentText: "text-cyan-300",
     badgeClass: "bg-cyan-950/80 border-cyan-500/40 text-cyan-300",
-    headline: "Voor de selectie: binnen 10 seconden aangemeld voor matchday",
+    headline: "For the squad: confirm attendance in 10 seconds",
     intro:
-      "Geen gedoe meer met eindeloze WhatsApp-lijstjes. Geef direct je beschikbaarheid door, check de verzameltijd en volg je eigen statistieken.",
+      "No more messy WhatsApp polls. Submit your availability, check gathering times, vote for Man of the Match, and track your career stats.",
     steps: [
       {
         icon: "📋",
-        title: "1. Beschikbaarheid doorgeven",
-        badge: "Elke week",
+        title: "1. Submit Matchday Availability",
+        badge: "Every Week",
         summary:
-          "Via de beschikbaarheidspagina geef je zonder admin-wachtwoord direct aan of je erbij bent voor de volgende wedstrijd.",
+          "Use the availability page without needing an admin login to let the team know if you can play in the upcoming fixture.",
         bullets: [
-          "Kies uit Present (aanwezig), Not sure (twijfel), Absent (afwezig) of Supporter / Coach.",
-          "Klik onderaan op opslaan — de lijst op de Fixtures-pagina werkt direct live bij.",
+          "Choose from Present, Not sure, Absent, or Supporter / Coach.",
+          "Hit Save at the bottom — the squad lineup on Fixtures updates immediately.",
         ],
         href: "/cms/nextgameplayeravailability",
-        linkLabel: "Beschikbaarheid invullen →",
+        linkLabel: "Update Availability →",
       },
       {
         icon: "🏥",
-        title: "2. Langdurige afwezigheid (Blessure / Vakantie)",
-        badge: "Automatisch onthouden",
+        title: "2. Long-Term Absence (Injury / Holiday)",
+        badge: "Auto-Saved",
         summary:
-          "Ben je meerdere weken geblesseerd of in het buitenland? Selecteer dan een langdurige afwezigheidsstatus.",
+          "Out for several weeks due to injury or travel? Set a long-term absence status once.",
         bullets: [
-          "Je status blijft automatisch actief bij volgende wedstrijden — je hoeft dit niet elke week opnieuw in te vullen.",
-          "Zodra je weer fit of terug bent, zet je jezelf gewoon weer op Present.",
+          "Your long-term status carries over automatically to future matches — no need to re-enter it every week.",
+          "Once you are fit or back, simply switch yourself back to Present.",
         ],
         href: "/cms/nextgameplayeravailability",
-        linkLabel: "Status bekijken →",
+        linkLabel: "Manage Status →",
       },
       {
         icon: "🔄",
-        title: "3. Invallers toevoegen",
-        badge: "Gastspelers",
+        title: "3. Add Reserve / Guest Players",
+        badge: "Substitutes",
         summary:
-          "Hebben we een invaller geregeld? Onderaan de beschikbaarheidslijst kun je eenvoudig gastspelers toevoegen.",
+          "Bringing a ringer or substitute? Add guest players directly at the bottom of the availability form.",
         bullets: [
-          "Vul de naam van de invaller in en kies zijn status (meestal Present).",
-          "Invallers verschijnen netjes mee in het totale spelersaantal op de Fixtures-pagina.",
+          "Enter the guest player's name and set their status (usually Present).",
+          "Reserves are automatically included in the total matchday headcount on Fixtures.",
         ],
         href: "/cms/nextgameplayeravailability",
-        linkLabel: "Naar Invallers →",
+        linkLabel: "Add Reserves →",
       },
       {
         icon: "⏰",
-        title: "4. Verzameltijd & Route checken",
+        title: "4. Gathering Time & Matchday Lineup",
         badge: "Matchday",
         summary:
-          "Op de Fixtures-pagina staat de aftraptijd én automatisch de verzameltijd (30 minuten eerder) plus de opstelling per linie.",
+          "The Fixtures page shows kickoff time, automatically calculates gathering time (30 minutes prior), and groups attending players by position.",
         bullets: [
-          "Spelers worden automatisch gegroepeerd op positie: Keeper (gk) → Verdediging (v) → Middenveld (m) → Aanval (a).",
-          "Check de matchday note voor kleedkamer-, shirt- of extra instructies van de captain.",
+          "Players are grouped automatically: Goalkeeper (gk) → Defense (v) → Midfield (m) → Attack (a).",
+          "Check the captain's matchday note for kit, pitch, or extra instructions.",
         ],
         href: "/fixtures",
         linkLabel: "Check Matchday →",
       },
       {
-        icon: "📊",
-        title: "5. Je eigen stats & Man of the Match",
-        badge: "Prestaties",
+        icon: "⭐",
+        title: "5. Vote for Man of the Match",
+        badge: "Post-Match",
         summary:
-          "Na elke wedstrijd worden gespeelde duels, goals, assists, clean sheets en MOTM-awards bijgewerkt.",
+          "Right after a captain submits the match result, you receive a push alert and can vote for your Man of the Match directly on Results.",
         bullets: [
-          "Klik op je eigen naam in de Fixtures-lijst om direct naar jouw spelerskaart op /team te springen.",
-          "Vergelijk jouw seizoen met het team via de filters op /statistics.",
+          "Tap 'Vote MotM' on /results, enter the 4-digit team PIN once (remembered automatically on your phone), pick your name, and vote for a teammate (no self-voting).",
+          "Player votes count 1x; attending coach/supporter votes count 1.5x. If tied on points, the player with the fewest prior MOTM awards wins!",
+          "The winner and Top 3 are announced automatically via push alert once everyone has voted, or at the deadline (default: next day at 12:00 PM).",
+        ],
+        href: "/results",
+        linkLabel: "Vote on Results →",
+      },
+      {
+        icon: "📊",
+        title: "6. Track Your Stats & Awards",
+        badge: "Performance",
+        summary:
+          "Matches played, goals, assists, clean sheets, and Man of the Match awards are updated automatically after every match.",
+        bullets: [
+          "Click your name in the Fixtures list to jump straight to your player profile on /team.",
+          "Compare your season performance with teammates using the filters on /statistics.",
         ],
         href: "/statistics",
-        linkLabel: "Bekijk Statistieken →",
+        linkLabel: "View Statistics →",
       },
     ],
   },
@@ -206,74 +234,74 @@ const ROLE_CONFIGS: Record<GuideRole, RoleConfig> = {
     hoverBorder: "hover:border-amber-500/50",
     accentText: "text-amber-300",
     badgeClass: "bg-amber-950/80 border-amber-500/40 text-amber-300",
-    headline: "Voor Team Captains: de wekelijkse flow in 2 simpele stappen",
+    headline: "For Team Captains: the weekly flow in 2 simple steps",
     intro:
-      "Het beheer (CMS) is speciaal ingericht rond de twee acties die je elke week doet: de aankomende wedstrijd instellen en na afloop de uitslag plaatsen.",
+      "The Club Management Hub (CMS) is designed around the two tasks you perform every week: setting up the upcoming match and posting the final result.",
     steps: [
       {
         icon: "🔐",
-        title: "Inloggen & Snelmenu rechtsboven",
-        badge: "Toegang",
+        title: "Sign In & Top-Right Quick Menu",
+        badge: "Access",
         summary:
-          "Klik rechtsboven in de menubalk op het admin-icoon om in te loggen. Eenmaal ingelogd staan de twee belangrijkste acties altijd bovenaan in het uitklapmenu.",
+          "Click the admin icon in the top-right navigation bar to log in. Once signed in, the two weekly actions always sit right at the top of the dropdown.",
         bullets: [
-          "Via het menu rechtsboven spring je vanaf elke pagina direct naar Stap 1 of Stap 2.",
-          "Op de Club Management Hub (/cms) staan de twee weekacties groot uitgelicht en het overige beheer rustig ingeklapt.",
+          "Jump directly to Step 1 or Step 2 from any page via the top-right admin menu.",
+          "On the Club Management Hub (/cms), the two weekly actions are highlighted prominently while less-frequent tools stay neatly collapsed.",
         ],
         href: "/cms",
         linkLabel: "Open Admin Hub →",
       },
       {
         icon: "📅",
-        title: "Stap 1 · Voor de wedstrijd: Volgende Wedstrijd instellen",
-        badge: "Wekelijkse taak 1",
+        title: "Step 1 · Pre-Match: Schedule Upcoming Match",
+        badge: "Weekly Task 1",
         summary:
-          "Vul de datum, aftraptijd en tegenstander in, of zet onderdelen apart op TBD als het definitieve schema nog ontbreekt.",
+          "Enter the date, kickoff time, and opponent — or toggle individual fields to TBD if the official schedule isn't confirmed yet.",
         bullets: [
-          "Zowel Datum, Aftraptijd als Tegenstander kunnen afzonderlijk op 'Unknown (TBD)' worden gezet (of in 1 klik via 'Set All to TBD').",
-          "Vink 'Reset player availability' aan bij een nieuwe speelronde (langdurig afwezigen blijven automatisch staan).",
-          "Vink 'Broadcast Push Notification' aan om het hele team en supporters direct een melding te sturen.",
+          "Date, Kickoff Time, and Opponent can each be set to 'Unknown (TBD)' individually (or all at once via 'Set All to TBD').",
+          "Enable 'Reset player availability' for a new round (long-term absences stay intact automatically).",
+          "Check 'Broadcast Push Notification' to alert the squad and supporters right away.",
         ],
         href: "/cms/nextgamedetails",
-        linkLabel: "Wedstrijd instellen →",
+        linkLabel: "Schedule Match →",
       },
       {
         icon: "⚽",
-        title: "Stap 2 · Na de wedstrijd: Uitslag & Verslag plaatsen",
-        badge: "Wekelijkse taak 2",
+        title: "Step 2 · Post-Match: Result & MotM Voting",
+        badge: "Weekly Task 2",
         summary:
-          "Kies de eindstand, vul doelpuntenmakers, assists, Man of the Match en een kort wedstrijdverslag in — en sla op.",
+          "Submit the final score, log goal scorers and assists, and automatically launch the Man of the Match team vote.",
         bullets: [
-          "De aanmeldingen van de gespeelde wedstrijd worden automatisch vooraf ingevuld.",
-          "De optie 'Zet volgende wedstrijd automatisch op TBD' staat standaard aan: na het opslaan springt /fixtures direct netjes naar TBD (tegenstander, datum & tijd onbekend) en wordt de opkomst opgeschoond.",
-          "Moet je later een YouTube-link of scorer aanpassen? Onderaan dezelfde pagina bewerk je elke eerdere uitslag.",
+          "Team voting is enabled by default with the active 4-digit PIN clearly displayed & editable (stays valid for future matches) and a configurable deadline (default: next day 12:00 PM).",
+          "Under 'Past Match Results History & Editor', monitor live standings, see who voted for whom, close/reopen voting, or manually override the winner (all vote records remain stored in the database).",
+          "The 'Reset upcoming match to TBD' checkbox is checked by default so /fixtures resets cleanly to TBD right after saving.",
         ],
         href: "/cms/postmatchresult",
-        linkLabel: "Uitslag invoeren →",
+        linkLabel: "Post Match Result →",
       },
       {
         icon: "🧰",
-        title: "Overig Beheer (Seizoen & Club)",
-        badge: "Minder vaak nodig",
+        title: "Other Management (Season & Club)",
+        badge: "Occasional Tasks",
         summary:
-          "Voor taken die je maar eens per paar weken of per seizoen doet — netjes onder 'Overig Beheer' in het menu en de CMS Hub.",
+          "For occasional updates like new players, seasons, or sponsors — neatly tucked under 'Other Management' in the menu and CMS Hub.",
         bullets: [
-          "Team & Spelers (/cms/teammanagement): nieuwe spelers toevoegen, rugnummers, posities, foto's en bio's aanpassen.",
-          "Competities (/cms/competition): nieuw seizoen aanmaken, tegenstanders toevoegen en de Powerleague-standlink instellen.",
-          "Sponsors (/cms/sponsors): sponsorlogo's en links beheren.",
+          "Team & Players (/cms/teammanagement): add new players and edit jersey numbers, positions, photos, and bios.",
+          "Competitions (/cms/competition): create new seasons, add opponents, and set the Powerleague standings link.",
+          "Sponsors (/cms/sponsors): manage sponsor logos and website links.",
         ],
         href: "/cms",
-        linkLabel: "Naar Overig Beheer →",
+        linkLabel: "Go to Other Management →",
       },
       {
         icon: "📈",
         title: "Analytics, Audit Logs & Cloud Monitor",
-        badge: "Inzicht & Limieten",
+        badge: "Insights & Quotas",
         summary:
-          "Bekijk bezoekersaantallen, push-abonnees, beheerderslogs en live Neon + Vercel Free Tier verbruik op één plek.",
+          "Monitor website traffic, push subscribers, admin audit logs, and live Neon + Vercel Free Tier usage in one dashboard.",
         bullets: [
-          "Tab 'Cloud & Resources' toont live je Neon Compute, Network Transfer, Storage en Vercel Blob/Hobby verbruik met een 'Live vernieuwen'-knop.",
-          "Zo zie je altijd op tijd hoeveel gratis capaciteit er nog over is binnen de Free Tier.",
+          "The 'Cloud & Resources' tab displays live Neon Compute, Network Transfer, Storage, and Vercel Blob/Hobby limits with a 'Live Refresh' button.",
+          "Helps ensure the club stays comfortably within Free Tier caps at all times.",
         ],
         href: "/cms/analytics",
         linkLabel: "Open Analytics & Cloud →",
@@ -284,20 +312,28 @@ const ROLE_CONFIGS: Record<GuideRole, RoleConfig> = {
 
 const QUICK_FAQS = [
   {
-    q: "Waarom staat er 'TBD' bij de volgende wedstrijd?",
-    a: "Zodra een gespeelde wedstrijduitslag is ingevoerd, zet het systeem de aankomende wedstrijd automatisch op TBD (tegenstander, datum en aftraptijd onbekend) totdat het nieuwe speelschema bekend is en door de captain is ingevuld.",
+    q: "How does FC Mierda Man of the Match voting work?",
+    a: "Once a team admin (Jordy, Alon, Victor, or Rico) submits the match result, attending players (1x vote weight) and attending coaches/supporters (1.5x vote weight) can vote once on the Results page (no self-voting). If two players tie on points, the player with the fewest prior Man of the Match awards wins. The winner and Top 3 are announced automatically as soon as everyone has voted or when the deadline passes (default: next day at 12:00 PM).",
   },
   {
-    q: "Hoe ontvang ik push-meldingen op mijn iPhone?",
-    a: "Apple ondersteunt web push-notificaties alleen vanuit een app op je beginscherm. Open fcmierda.nl in Safari, tik op de Deel-knop (⬆️), kies 'Zet op beginscherm', open FC Mierda vanaf dat nieuwe icoontje en tik daarna op 'Yes, notify me'.",
+    q: "I don't know the 4-digit PIN code to vote — who should I ask?",
+    a: "Reach out to one of the team admins: Jordy, Alon, Victor, or Rico. You only need to enter the 4-digit PIN once — the app remembers it on your device for all future matches!",
   },
   {
-    q: "Heb ik een admin-account nodig om mijn aanwezigheid door te geven?",
-    a: "Nee! De pagina voor spelersbeschikbaarheid (/cms/nextgameplayeravailability) is direct toegankelijk voor alle spelers zonder in te loggen.",
+    q: "Why does the next match say 'TBD'?",
+    a: "As soon as a concluded match result is posted, the system automatically resets the upcoming fixture to TBD (opponent, date, and kickoff unknown) until the new Powerleague schedule is confirmed by a team captain.",
   },
   {
-    q: "Hoe laat verzamelen we voor een wedstrijd?",
-    a: "Op de Fixtures-pagina berekent de website de verzameltijd ('Gathering') automatisch op 30 minuten vóór de aftraptijd.",
+    q: "How do I receive push notifications on my iPhone?",
+    a: "Apple only supports web push notifications from apps saved to your Home Screen. Open the FC Mierda website in Safari, tap the Share button (⬆️), choose 'Add to Home Screen', open FC Mierda from that icon, and then tap 'Enable Match Notifications'.",
+  },
+  {
+    q: "Do I need an admin account to submit my match availability?",
+    a: "No! The Player Availability page (/cms/nextgameplayeravailability) is open to all players without logging in.",
+  },
+  {
+    q: "What time do we gather before kickoff?",
+    a: "The Fixtures page automatically calculates gathering time as 30 minutes before the scheduled kickoff time.",
   },
 ];
 
@@ -346,15 +382,15 @@ export default function GuideClient() {
       <div className="text-center max-w-2xl mx-auto">
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold uppercase tracking-widest mb-3">
           <span>📖</span>
-          <span>Website Handleiding</span>
+          <span>Website Guide</span>
         </span>
         <h1
           className={`text-3xl sm:text-5xl font-extrabold tracking-tight text-white mb-3 drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] ${robotoSlab.className}`}
         >
-          Hoe werkt FC Mierda?
+          How FC Mierda Works
         </h1>
         <p className="text-sm sm:text-base text-gray-300 leading-relaxed">
-          Kies hieronder jouw rol om direct te zien hoe alle onderdelen van de website werken — van wedstrijden volgen tot beschikbaarheid doorgeven en het CMS beheren.
+          Choose your role below to see how every feature of the site works — from following matches and voting for Man of the Match to submitting availability and managing the CMS.
         </p>
       </div>
 
@@ -362,7 +398,7 @@ export default function GuideClient() {
       <div className="w-full flex items-center justify-center">
         <div
           role="tablist"
-          aria-label="Kies je rol voor de handleiding"
+          aria-label="Choose your role for the website guide"
           className="flex p-1.5 rounded-2xl bg-gray-950/90 border border-gray-800 shadow-xl backdrop-blur-md max-w-full overflow-x-auto hide-scrollbar gap-1.5"
         >
           {ROLE_ORDER.map((roleId) => {
@@ -498,11 +534,11 @@ export default function GuideClient() {
       </section>
 
       {/* Collapsible Quick FAQ (native <details> for low visual noise) */}
-      <section aria-label="Veelgestelde vragen" className="w-full space-y-2.5 pt-2">
+      <section aria-label="Frequently asked questions" className="w-full space-y-2.5 pt-2">
         <h2
           className={`text-lg sm:text-xl font-bold text-white px-1 ${robotoSlab.className}`}
         >
-          ❓ Veelgestelde vragen
+          ❓ Frequently Asked Questions
         </h2>
         <div className="space-y-2">
           {QUICK_FAQS.map((item) => (
