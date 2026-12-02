@@ -13,10 +13,125 @@ import OpponentHistory from "@/components/OpponentHistory";
 import { finalizeExpiredMotmVotesIfNeeded } from "@/lib/motm-voting";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "Match Results & Recaps | FC Mierda",
-  description: "View past FC Mierda match results, goal scorers, man of the match highlights, and competition standings.",
+type ResultsPageProps = {
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 };
+
+function formatOutcomeMeta(result?: string | null): string {
+  const r = String(result || "").trim().toLowerCase();
+  if (r === "win" || r === "won") return "Victory";
+  if (r === "draw") return "Draw";
+  if (r === "loss" || r === "lost") return "Defeat";
+  return "Match Result";
+}
+
+function formatDeadlineMeta(iso?: string | null): string {
+  if (!iso) return "tomorrow at 12:00 PM";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "tomorrow at 12:00 PM";
+  return d.toLocaleString("en-GB", {
+    timeZone: "Europe/Amsterdam",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export async function generateMetadata({
+  searchParams,
+}: ResultsPageProps): Promise<Metadata> {
+  const defaultMeta: Metadata = {
+    title: "Match Results & Recaps | FC Mierda",
+    description:
+      "View past FC Mierda match results, goal scorers, man of the match highlights, and competition standings.",
+    openGraph: {
+      title: "Match Results & Recaps | FC Mierda",
+      description:
+        "View past FC Mierda match results, goal scorers, man of the match highlights, and competition standings.",
+      type: "website",
+      siteName: "FC Mierda",
+    },
+  };
+
+  try {
+    const resolved = searchParams ? await searchParams : {};
+    const rawId = Array.isArray(resolved?.matchId)
+      ? resolved.matchId[0]
+      : resolved?.matchId ||
+        (Array.isArray(resolved?.id) ? resolved.id[0] : resolved?.id);
+
+    const parsedId = rawId ? Number(rawId) : NaN;
+    if (!Number.isInteger(parsedId) || parsedId <= 0) {
+      return defaultMeta;
+    }
+
+    const allResults = await fetchAllResultsCached();
+    const match = allResults.find((r) => r.id === parsedId);
+    if (!match) {
+      return defaultMeta;
+    }
+
+    const goalsFc = match.goals_fcmierda ?? "-";
+    const goalsOpp = match.goals_opponent ?? "-";
+    const opponent = (match.opponent || "Opponent").trim();
+    const outcome = formatOutcomeMeta(match.game_result);
+    const votingOpen = Boolean(
+      match.motm_voting_enabled &&
+        match.motm_voting_open &&
+        (!match.motm_voting_ends_at ||
+          new Date(match.motm_voting_ends_at).getTime() > Date.now())
+    );
+    const winner = String(match.fcmierda_man_of_the_match || "").trim();
+
+    const title = votingOpen
+      ? `⭐ Vote MotM: FC Mierda ${goalsFc} - ${goalsOpp} ${opponent} (${outcome})`
+      : winner
+      ? `⚽ FC Mierda ${goalsFc} - ${goalsOpp} ${opponent} (${outcome}) — MotM: ${winner}`
+      : `⚽ FC Mierda ${goalsFc} - ${goalsOpp} ${opponent} (${outcome}) | FC Mierda`;
+
+    const description = votingOpen
+      ? `FC Mierda ${goalsFc} - ${goalsOpp} ${opponent} (${outcome})! Man of the Match voting is OPEN until ${formatDeadlineMeta(match.motm_voting_ends_at)}. Tap to vote now — attending players (1x) & coaches/supporters (1.5x)!`
+      : winner
+      ? `FC Mierda ${goalsFc} - ${goalsOpp} ${opponent} (${outcome}). Man of the Match: ${winner}. Tap for goals, recap & stats.`
+      : `Match result: FC Mierda ${goalsFc} - ${goalsOpp} ${opponent} (${outcome}). Tap for goals, recap & stats.`;
+
+    const cacheVer = encodeURIComponent(
+      `${goalsFc}-${goalsOpp}-${votingOpen ? "open" : winner || "done"}`
+    );
+    const ogImageUrl = `/api/og/match?matchId=${match.id}&v=${cacheVer}`;
+
+    return {
+      title,
+      description,
+      openGraph: {
+        title,
+        description,
+        url: `/results?matchId=${match.id}`,
+        siteName: "FC Mierda",
+        type: "website",
+        locale: "en_US",
+        images: [
+          {
+            url: ogImageUrl,
+            width: 1200,
+            height: 630,
+            alt: `FC Mierda ${goalsFc} - ${goalsOpp} ${opponent}`,
+          },
+        ],
+      },
+      twitter: {
+        card: "summary_large_image",
+        title,
+        description,
+        images: [ogImageUrl],
+      },
+    };
+  } catch {
+    return defaultMeta;
+  }
+}
 
 export const revalidate = 300;
 
@@ -249,7 +364,19 @@ async function getPlayerMap(initialMotmName?: string): Promise<Record<string, Pl
   }
 }
 
-export default async function ResultsPage() {
+export default async function ResultsPage({ searchParams }: ResultsPageProps) {
+  const resolvedSearchParams = searchParams ? await searchParams : {};
+  const rawMatchId = Array.isArray(resolvedSearchParams?.matchId)
+    ? resolvedSearchParams.matchId[0]
+    : resolvedSearchParams?.matchId ||
+      (Array.isArray(resolvedSearchParams?.id)
+        ? resolvedSearchParams.id[0]
+        : resolvedSearchParams?.id);
+  const initialMatchId =
+    rawMatchId && Number.isInteger(Number(rawMatchId)) && Number(rawMatchId) > 0
+      ? Number(rawMatchId)
+      : undefined;
+
   const allResultsRes = await getAllResults();
   const allResults = allResultsRes.results;
   const isDbError = allResultsRes.isDbError;
@@ -314,6 +441,7 @@ export default async function ResultsPage() {
             competitionList={competitions.map((c) => c.competition_name).filter(Boolean)}
             playerMap={playerMap}
             rowsToShow={4}
+            initialMatchId={initialMatchId}
           />
         </div>
 

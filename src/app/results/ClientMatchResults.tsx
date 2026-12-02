@@ -5,6 +5,7 @@ import { robotoSlab, montserrat } from "@/lib/fonts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import MotmVotingSection from "@/components/MotmVotingSection";
+import MatchShareBar from "@/components/MatchShareBar";
 
 export type PlayerMapData = {
   id: string;
@@ -147,12 +148,14 @@ export default function ClientMatchResults({
   competitionList,
   playerMap,
   rowsToShow = 4,
+  initialMatchId,
 }: {
   allResults: MatchResult[];
   competitionLinkMap?: Record<string, string>;
   competitionList?: string[];
   playerMap?: Record<string, PlayerMapData>;
   rowsToShow?: number;
+  initialMatchId?: number;
 }) {
   const [clientPlayerMap, setClientPlayerMap] = React.useState<Record<string, PlayerMapData>>(playerMap || {});
   const [resultsList, setResultsList] = React.useState<MatchResult[]>(allResults || []);
@@ -281,9 +284,16 @@ export default function ClientMatchResults({
     );
   }, [resultsList, selectedCompetition]);
 
-  const [selectedId, setSelectedId] = React.useState<number | null>(
-    resultsList && resultsList.length > 0 ? resultsList[0].id : null
-  );
+  const [selectedId, setSelectedId] = React.useState<number | null>(() => {
+    if (
+      initialMatchId &&
+      resultsList &&
+      resultsList.some((r) => r.id === initialMatchId)
+    ) {
+      return initialMatchId;
+    }
+    return resultsList && resultsList.length > 0 ? resultsList[0].id : null;
+  });
 
   React.useEffect(() => {
     if (!selectedId && filteredResults && filteredResults.length > 0) {
@@ -375,23 +385,33 @@ export default function ClientMatchResults({
   const detailsRef = React.useRef<HTMLElement | null>(null);
   const router = useRouter();
 
-  const scrollToDetails = React.useCallback(() => {
+  const scrollToElement = React.useCallback((elementId: "match-details" | "motm-vote") => {
     const attemptScroll = (count = 0) => {
-      const el = document.getElementById("match-details");
+      const el =
+        document.getElementById(elementId) ||
+        (elementId === "motm-vote" ? document.getElementById("match-details") : null);
       if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-      } else if (count < 8) {
+        el.scrollIntoView({
+          behavior: "smooth",
+          block: elementId === "motm-vote" ? "center" : "start",
+        });
+      } else if (count < 10) {
         setTimeout(() => attemptScroll(count + 1), 60);
       }
     };
-    setTimeout(() => attemptScroll(0), 80);
+    setTimeout(() => attemptScroll(0), 100);
   }, []);
+
+  const scrollToDetails = React.useCallback(() => {
+    scrollToElement("match-details");
+  }, [scrollToElement]);
 
   const syncMatchFromUrl = React.useCallback(() => {
     if (typeof window === "undefined") return;
-    const hash = window.location.hash || "";
+    const hash = (window.location.hash || "").toLowerCase();
     const params = new URLSearchParams(window.location.search);
     const queryId = params.get("matchId") || params.get("id");
+    const wantsVoteSection = hash === "#motm-vote" || hash === "#vote";
 
     const matchHash = hash.match(/#match-?(\d+)/i);
     let targetId: number | null = null;
@@ -415,7 +435,9 @@ export default function ClientMatchResults({
           setVisibleCount((prev) => Math.max(prev, matchIndex + 5));
         }
       }
-      scrollToDetails();
+      scrollToElement(wantsVoteSection ? "motm-vote" : "match-details");
+    } else if (wantsVoteSection) {
+      scrollToElement("motm-vote");
     } else if (
       hash === "#match-details" ||
       hash === "#match-detail" ||
@@ -424,7 +446,7 @@ export default function ClientMatchResults({
     ) {
       scrollToDetails();
     }
-  }, [resultsList, filteredResults, selectedCompetition, scrollToDetails]);
+  }, [resultsList, filteredResults, selectedCompetition, scrollToDetails, scrollToElement]);
 
   React.useEffect(() => {
     syncMatchFromUrl();
@@ -505,11 +527,11 @@ export default function ClientMatchResults({
       setVisibleCount((prev) => Math.max(prev, matchIndex + 5));
     }
     try {
-      const newHash = `#match-${id}`;
+      const nextUrl = `${window.location.pathname}?matchId=${id}#match-details`;
       if (window.history && window.history.replaceState) {
-        window.history.replaceState(null, "", newHash);
+        window.history.replaceState(null, "", nextUrl);
       } else {
-        window.location.hash = newHash;
+        window.location.hash = `#match-${id}`;
       }
     } catch {
       /* ignore in non-browser env */
@@ -847,6 +869,22 @@ export default function ClientMatchResults({
 
           {/* Match Recap Card */}
           <div className="rounded-2xl p-4 sm:p-7 md:p-8 text-white bg-gray-900/90 border border-gray-800 shadow-xl max-w-3xl mx-auto">
+            {/* Compact Share Toolbar above Match Date & Competition */}
+            <MatchShareBar
+              matchId={selectedResult.id}
+              opponent={selectedResult.opponent}
+              goalsFCMierda={selectedResult.goals_fcmierda}
+              goalsOpponent={selectedResult.goals_opponent}
+              gameResult={selectedResult.game_result}
+              votingOpen={Boolean(
+                selectedResult.motm_voting_enabled &&
+                  selectedResult.motm_voting_open
+              )}
+              votingEndsAt={selectedResult.motm_voting_ends_at}
+              winner={selectedResult.fcmierda_man_of_the_match}
+              compact
+            />
+
             {/* Header: Date & Competition Badges */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-5 border-b border-gray-800/80 text-xs sm:text-sm">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-black/40 border border-gray-800 text-xs sm:text-sm">

@@ -605,7 +605,7 @@ export default function MotmVotingSection({
     ) : null;
 
   return (
-    <div className="mb-6 max-w-lg mx-auto w-full">
+    <div id="motm-vote" className="mb-6 max-w-lg mx-auto w-full scroll-mt-24 sm:scroll-mt-28">
       {votingOpen ? (
         /* OPEN VOTING WIDGET */
         <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-b from-amber-950/35 via-gray-900/95 to-black/80 border border-amber-500/40 shadow-lg text-center">

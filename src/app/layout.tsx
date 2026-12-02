@@ -18,6 +18,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://www.fcmierda.nl"
+  ),
   title: "FC Mierda - Official Website",
   icons: {
     icon: "/FCMierda-team-logo.png",
