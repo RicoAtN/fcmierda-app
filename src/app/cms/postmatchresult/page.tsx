@@ -173,7 +173,7 @@ export default function PostMatchResultPage() {
           setMotmPinCode(String(data.pinCode));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       isMounted = false;
     };
@@ -221,7 +221,7 @@ export default function PostMatchResultPage() {
           setKnownPlayers((prev) => Array.from(new Set([...prev, ...fetched])));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => { isMounted = false; };
   }, []);
 
@@ -272,12 +272,15 @@ export default function PostMatchResultPage() {
         if (data?.dbUnavailable) {
           setDbError(true);
         }
-        // Separate present and supporter/coach
+        // Separate present and supporter/coach (case-insensitive)
         const present = Object.entries(data.attendance || {})
-          .filter(([_, status]) => status === "present")
+          .filter(([_, st]) => String(st || "").trim().toLowerCase() === "present")
           .map(([name]) => name);
         const supportCoach = Object.entries(data.attendance || {})
-          .filter(([_, status]) => status === "supporter" || status === "coach")
+          .filter(([_, st]) => {
+            const v = String(st || "").trim().toLowerCase();
+            return v === "supporter" || v === "coach" || v === "support/coach";
+          })
           .map(([name]) => name);
 
         setLastMatch({
@@ -385,17 +388,24 @@ export default function PostMatchResultPage() {
     });
   }
 
+  const splitNames = (raw: string): string[] =>
+    String(raw || "")
+      .split(/[,;&]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
   const handleAddSupporter = (nameToAdd?: string) => {
-    const target = (nameToAdd ?? newSupporterName).trim();
-    if (!target) return;
-    if (lastMatch.supportCoach.some((s) => s.toLowerCase() === target.toLowerCase())) {
-      setNewSupporterName("");
-      return;
-    }
-    setLastMatch((prev) => ({
-      ...prev,
-      supportCoach: [...prev.supportCoach, target],
-    }));
+    const names = splitNames(nameToAdd ?? newSupporterName);
+    if (names.length === 0) return;
+    setLastMatch((prev) => {
+      const next = [...prev.supportCoach];
+      for (const n of names) {
+        if (!next.some((s) => s.toLowerCase() === n.toLowerCase())) {
+          next.push(n);
+        }
+      }
+      return { ...prev, supportCoach: next };
+    });
     setNewSupporterName("");
   };
 
@@ -407,13 +417,17 @@ export default function PostMatchResultPage() {
   };
 
   function addEditSupporter(name?: string) {
-    const target = (name ?? editNewSupporterName).trim();
-    if (!target) return;
+    const names = splitNames(name ?? editNewSupporterName);
+    if (names.length === 0) return;
     setEditForm((prev) => {
       if (!prev) return prev;
-      const arr = safeArray(prev.support_coach);
-      if (arr.some((s) => s.toLowerCase() === target.toLowerCase())) return prev;
-      return { ...prev, support_coach: [...arr, target] };
+      const next = [...safeArray(prev.support_coach)];
+      for (const n of names) {
+        if (!next.some((s) => s.toLowerCase() === n.toLowerCase())) {
+          next.push(n);
+        }
+      }
+      return { ...prev, support_coach: next };
     });
     setEditNewSupporterName("");
   }
@@ -524,6 +538,15 @@ export default function PostMatchResultPage() {
     const year = amsTime.getFullYear();
     const timestamp = `${hour}:${minute} ${day} ${date}-${month}-${year}`;
 
+    // Auto-include any pending typed supporter/coach names (supports comma-separated names too)
+    const pendingSuppNames = splitNames(newSupporterName);
+    const finalSupportCoach = [...lastMatch.supportCoach];
+    for (const n of pendingSuppNames) {
+      if (!finalSupportCoach.some((s) => s.toLowerCase() === n.toLowerCase())) {
+        finalSupportCoach.push(n);
+      }
+    }
+
     try {
       const res = await fetch("/api/match-result", {
         method: "POST",
@@ -531,10 +554,10 @@ export default function PostMatchResultPage() {
         body: JSON.stringify({
           date: lastMatch.date,
           opponent: lastMatch.opponent,
-            location: lastMatch.location,
+          location: lastMatch.location,
           competition: lastMatch.competition,
           attendance: lastMatch.attendance,
-          supportCoach: lastMatch.supportCoach,
+          supportCoach: finalSupportCoach,
           goalsFCMierda,
           goalsOpponent,
           gameResult,
@@ -558,7 +581,7 @@ export default function PostMatchResultPage() {
         setStatus(data.error ? `Error: ${data.error}` : `Error: ${res.status}`);
         return;
       }
-      
+
       if (data.success === false) {
         setStatus(data.error ? `Error: ${data.error}` : "Failed to save match result");
         return;
@@ -569,6 +592,7 @@ export default function PostMatchResultPage() {
           sessionStorage.removeItem("fcmierda_upcoming_match_cache");
           sessionStorage.removeItem("fcmierda_nextgame_cache");
           sessionStorage.removeItem("fcmierda_attendance_cache");
+          sessionStorage.removeItem("fcmierda_team_form_cache_v2");
           localStorage.removeItem("fcmierda_nextgame_cache");
           localStorage.removeItem("fcmierda_attendance_cache");
         } catch {
@@ -624,8 +648,13 @@ export default function PostMatchResultPage() {
         }
       }
 
-      setStatus("Saved! Redirecting...");
-      setTimeout(() => router.push(targetUrl), 1200);
+      const resetNote = resetNextGameToTbd
+        ? data.nextGameReset
+          ? ` Next match reset to TBD (${data.preservedLongTermCount ?? 0} long-term absences kept).`
+          : " (Warning: next match could not be auto-reset to TBD)."
+        : "";
+      setStatus(`Saved!${resetNote} Redirecting...`);
+      setTimeout(() => router.push(targetUrl), 1400);
     } catch (err) {
       setStatus("Network error while saving.");
       console.error(err);
@@ -698,9 +727,14 @@ export default function PostMatchResultPage() {
       assist: g.assist,
       goalNumber: g.goalNumber,
     }));
-    // normalize attendance/support_coach
+    // normalize attendance/support_coach (auto-include any pending typed supporter input)
     const attendanceArr = safeArray(editForm.attendance).map((s) => (s || "").trim()).filter(Boolean);
-    const supportArr = safeArray(editForm.support_coach).map((s) => (s || "").trim()).filter(Boolean);
+    const supportArr = [...safeArray(editForm.support_coach).map((s) => (s || "").trim()).filter(Boolean)];
+    for (const n of splitNames(editNewSupporterName)) {
+      if (!supportArr.some((s) => s.toLowerCase() === n.toLowerCase())) {
+        supportArr.push(n);
+      }
+    }
 
     // Get timestamp in GMT+1 (Europe/Amsterdam)
     const now = new Date();
@@ -714,28 +748,28 @@ export default function PostMatchResultPage() {
     const lastEdited = `${hour}:${minute} ${day} ${date}-${month}-${year}`;
 
     const payload: any = {
-        id: editForm.id,
-        date: editForm.date,
-        opponent: editForm.opponent,
-        location: editForm.location,
-        competition: editForm.competition,
-        gameResult: editForm.gameResult ?? editForm.game_result ?? "",
-        game_result: editForm.gameResult ?? editForm.game_result ?? "",
-        goalsFCMierda: editForm.goalsFCMierda ?? editForm.goals_fcmierda ?? 0,
-        goals_fcmierda: editForm.goalsFCMierda ?? editForm.goals_fcmierda ?? 0,
-        goalsOpponent: editForm.goalsOpponent ?? editForm.goals_opponent ?? 0,
-        goals_opponent: editForm.goalsOpponent ?? editForm.goals_opponent ?? 0,
-        fcmierda_man_of_the_match: editForm.fcmierda_man_of_the_match ?? editForm.fcmierdaManOfTheMatch ?? "",
-        fcmierdaManOfTheMatch: editForm.fcmierda_man_of_the_match ?? editForm.fcmierdaManOfTheMatch ?? "",
-        goal_scorers: filteredGoalScorers,
-        goalScorers: filteredGoalScorers,
-        attendance: attendanceArr,
-        support_coach: supportArr,
-        supportCoach: supportArr,
-        youtube: editForm.youtube ?? "",
-        match_summary: editForm.match_summary ?? editForm.matchSummary ?? "",
-        matchSummary: editForm.match_summary ?? editForm.matchSummary ?? "",
-        lastEdited,
+      id: editForm.id,
+      date: editForm.date,
+      opponent: editForm.opponent,
+      location: editForm.location,
+      competition: editForm.competition,
+      gameResult: editForm.gameResult ?? editForm.game_result ?? "",
+      game_result: editForm.gameResult ?? editForm.game_result ?? "",
+      goalsFCMierda: editForm.goalsFCMierda ?? editForm.goals_fcmierda ?? 0,
+      goals_fcmierda: editForm.goalsFCMierda ?? editForm.goals_fcmierda ?? 0,
+      goalsOpponent: editForm.goalsOpponent ?? editForm.goals_opponent ?? 0,
+      goals_opponent: editForm.goalsOpponent ?? editForm.goals_opponent ?? 0,
+      fcmierda_man_of_the_match: editForm.fcmierda_man_of_the_match ?? editForm.fcmierdaManOfTheMatch ?? "",
+      fcmierdaManOfTheMatch: editForm.fcmierda_man_of_the_match ?? editForm.fcmierdaManOfTheMatch ?? "",
+      goal_scorers: filteredGoalScorers,
+      goalScorers: filteredGoalScorers,
+      attendance: attendanceArr,
+      support_coach: supportArr,
+      supportCoach: supportArr,
+      youtube: editForm.youtube ?? "",
+      match_summary: editForm.match_summary ?? editForm.matchSummary ?? "",
+      matchSummary: editForm.match_summary ?? editForm.matchSummary ?? "",
+      lastEdited,
     };
 
     const res = await fetch("/api/match-result", {
@@ -979,13 +1013,12 @@ export default function PostMatchResultPage() {
                     :
                   </span>
                   <span
-                    className={`mt-1 text-[9px] sm:text-[10px] font-mono uppercase font-black px-1.5 py-0.5 rounded border ${
-                      gameResult === "win"
+                    className={`mt-1 text-[9px] sm:text-[10px] font-mono uppercase font-black px-1.5 py-0.5 rounded border ${gameResult === "win"
                         ? "bg-emerald-950/80 text-emerald-300 border-emerald-500/50"
                         : gameResult === "draw"
-                        ? "bg-amber-950/80 text-amber-300 border-amber-500/50"
-                        : "bg-rose-950/80 text-rose-300 border-rose-500/50"
-                    }`}
+                          ? "bg-amber-950/80 text-amber-300 border-amber-500/50"
+                          : "bg-rose-950/80 text-rose-300 border-rose-500/50"
+                      }`}
                   >
                     {gameResult ? gameResult.toUpperCase() : "VS"}
                   </span>
@@ -1365,7 +1398,7 @@ export default function PostMatchResultPage() {
                 <div className="flex gap-2">
                   <input
                     type="text"
-                    placeholder="Add attending coach or supporter..."
+                    placeholder="Add attending coach or supporter (e.g. Victor, Pim)..."
                     value={newSupporterName}
                     onChange={(e) => setNewSupporterName(e.target.value)}
                     onKeyDown={(e) => {
@@ -1385,6 +1418,29 @@ export default function PostMatchResultPage() {
                     + Coach/Supp
                   </button>
                 </div>
+                {availableForLastMatch.filter(
+                  (p) => !lastMatch.supportCoach.some((s) => s.toLowerCase() === p.toLowerCase())
+                ).length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                    <span className="text-[10px] text-gray-400 mr-1">Quick add:</span>
+                    {availableForLastMatch
+                      .filter(
+                        (p) =>
+                          !lastMatch.supportCoach.some((s) => s.toLowerCase() === p.toLowerCase())
+                      )
+                      .slice(0, 12)
+                      .map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => handleAddSupporter(p)}
+                          className="px-2 py-0.5 rounded-full bg-black/50 hover:bg-cyan-950/70 border border-gray-800 hover:border-cyan-500/50 text-[10px] text-gray-300 hover:text-cyan-200 transition-colors cursor-pointer"
+                        >
+                          + {p}
+                        </button>
+                      ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1551,11 +1607,10 @@ export default function PostMatchResultPage() {
                             setSelectedResult(result);
                             scrollToMatchEditor();
                           }}
-                          className={`cursor-pointer transition-colors ${
-                            isSelected
+                          className={`cursor-pointer transition-colors ${isSelected
                               ? "bg-emerald-950/60 text-emerald-200 font-semibold"
                               : "hover:bg-gray-800/70 text-gray-300"
-                          }`}
+                            }`}
                         >
                           <td className="py-2.5 px-3 whitespace-nowrap">{result.date}</td>
                           <td className="py-2.5 px-3 font-medium truncate max-w-[120px] text-white">
@@ -1563,15 +1618,14 @@ export default function PostMatchResultPage() {
                           </td>
                           <td className="py-2.5 px-3 text-right">
                             <span
-                              className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                res === "win"
+                              className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${res === "win"
                                   ? "bg-emerald-950 text-emerald-400 border border-emerald-800/60"
                                   : res === "loss" || res === "lost"
-                                  ? "bg-rose-950 text-rose-400 border border-rose-800/60"
-                                  : res === "draw"
-                                  ? "bg-amber-950 text-amber-400 border border-amber-800/60"
-                                  : "bg-gray-800 text-gray-400"
-                              }`}
+                                    ? "bg-rose-950 text-rose-400 border border-rose-800/60"
+                                    : res === "draw"
+                                      ? "bg-amber-950 text-amber-400 border border-amber-800/60"
+                                      : "bg-gray-800 text-gray-400"
+                                }`}
                             >
                               {res || "-"}
                             </span>
@@ -1605,13 +1659,12 @@ export default function PostMatchResultPage() {
                             vs {selectedResult.opponent}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
-                              (selectedResult.gameResult || selectedResult.game_result) === "win"
+                            className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${(selectedResult.gameResult || selectedResult.game_result) === "win"
                                 ? "bg-emerald-950 text-emerald-400 border border-emerald-800"
                                 : (selectedResult.gameResult || selectedResult.game_result) === "loss"
-                                ? "bg-rose-950 text-rose-400 border border-rose-800"
-                                : "bg-amber-950 text-amber-400 border border-amber-800"
-                            }`}
+                                  ? "bg-rose-950 text-rose-400 border border-rose-800"
+                                  : "bg-amber-950 text-amber-400 border border-amber-800"
+                              }`}
                           >
                             {selectedResult.gameResult || selectedResult.game_result || "-"}
                           </span>
@@ -1620,7 +1673,14 @@ export default function PostMatchResultPage() {
                           type="button"
                           onClick={() => {
                             setEditMode(true);
-                            setEditForm({ ...selectedResult });
+                            setEditForm({
+                              ...selectedResult,
+                              attendance: safeArray(selectedResult.attendance),
+                              support_coach: safeArray(selectedResult.support_coach),
+                              goal_scorers: Array.isArray(selectedResult.goal_scorers)
+                                ? selectedResult.goal_scorers
+                                : [],
+                            });
                             setEditNotifyUsers(false);
                             setEditCustomNotificationText("");
                             scrollToMatchEditor();
@@ -1666,6 +1726,11 @@ export default function PostMatchResultPage() {
                       {/* Live MOTM Team Voting & Audit Panel */}
                       <CmsMotmAuditPanel
                         matchId={selectedResult.id}
+                        refreshKey={JSON.stringify([
+                          selectedResult.attendance,
+                          selectedResult.support_coach,
+                          selectedResult.fcmierda_man_of_the_match,
+                        ])}
                         onMatchUpdated={() => refreshAllResults(selectedResult.id)}
                       />
 
@@ -1707,6 +1772,25 @@ export default function PostMatchResultPage() {
                           <span className="text-gray-500 italic text-xs">No attendance data recorded.</span>
                         )}
                       </div>
+
+                      {/* Supporters & Coach in Inspector */}
+                      {safeArray(selectedResult.support_coach).length > 0 && (
+                        <div>
+                          <span className="text-cyan-400 block font-semibold mb-1 text-xs">
+                            📣 Supporters &amp; Coach ({safeArray(selectedResult.support_coach).length}) — 1.5x vote weight
+                          </span>
+                          <div className="flex flex-wrap gap-1">
+                            {safeArray(selectedResult.support_coach).map((name: string, idx: number) => (
+                              <span
+                                key={idx}
+                                className="px-2 py-0.5 rounded-full bg-cyan-950/60 border border-cyan-500/40 text-[11px] text-cyan-200 font-medium"
+                              >
+                                {name}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {/* Match Summary */}
                       {(selectedResult.match_summary || selectedResult.matchSummary) && (
@@ -2036,6 +2120,34 @@ export default function PostMatchResultPage() {
                               + Add
                             </button>
                           </div>
+                          {availableForEditMatch.filter(
+                            (p) =>
+                              !safeArray(editForm?.support_coach).some(
+                                (s) => s.toLowerCase() === p.toLowerCase()
+                              )
+                          ).length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                              <span className="text-[10px] text-gray-400 mr-1">Quick add:</span>
+                              {availableForEditMatch
+                                .filter(
+                                  (p) =>
+                                    !safeArray(editForm?.support_coach).some(
+                                      (s) => s.toLowerCase() === p.toLowerCase()
+                                    )
+                                )
+                                .slice(0, 12)
+                                .map((p) => (
+                                  <button
+                                    key={p}
+                                    type="button"
+                                    onClick={() => addEditSupporter(p)}
+                                    className="px-2 py-0.5 rounded-full bg-black/50 hover:bg-cyan-950/70 border border-gray-800 hover:border-cyan-500/50 text-[10px] text-gray-300 hover:text-cyan-200 transition-colors cursor-pointer"
+                                  >
+                                    + {p}
+                                  </button>
+                                ))}
+                            </div>
+                          )}
                         </div>
                       </div>
 

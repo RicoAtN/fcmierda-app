@@ -268,8 +268,8 @@ async function collectNeonResources(): Promise<NeonResourceSummary> {
     fetchDirectPostgresStats(),
     apiKey
       ? fetchNeonApiMetrics(apiKey).catch((err: unknown) => ({
-          error: err instanceof Error ? err.message : "Neon API error",
-        }))
+        error: err instanceof Error ? err.message : "Neon API error",
+      }))
       : Promise.resolve(null),
   ]);
 
@@ -328,9 +328,8 @@ async function collectNeonResources(): Promise<NeonResourceSummary> {
     (Number(q.data_transfer_bytes) > 0 && Number(q.data_transfer_bytes) < NEON_FREE_TRANSFER_BYTES) ||
     (Number(q.compute_time_seconds) > 0 && Number(q.compute_time_seconds) < NEON_FREE_COMPUTE_HOURS * 3600)
   ) {
-    customQuotaWarning = `Warning: A custom API limit lower than the Free Tier is active (${
-      q.data_transfer_bytes ? `transfer ${formatBytes(q.data_transfer_bytes)}` : ""
-    }${q.compute_time_seconds ? ` compute ${(Number(q.compute_time_seconds) / 3600).toFixed(1)} CU-hrs` : ""}).`;
+    customQuotaWarning = `Warning: A custom API limit lower than the Free Tier is active (${q.data_transfer_bytes ? `transfer ${formatBytes(q.data_transfer_bytes)}` : ""
+      }${q.compute_time_seconds ? ` compute ${(Number(q.compute_time_seconds) / 3600).toFixed(1)} CU-hrs` : ""}).`;
   }
 
   const mappedEndpoints: NeonEndpointInfo[] = endpoints.map((ep: any) => ({
@@ -517,8 +516,8 @@ async function collectVercelApiStats(token: string, teamId: string, projectId: s
       cfg.format === "gb"
         ? `${used.toFixed(2)} ${cfg.unit}`
         : cfg.format === "hours"
-        ? `${used.toFixed(2)} ${cfg.unit}`
-        : `${formatCompactCount(used)} ${cfg.unit}`;
+          ? `${used.toFixed(2)} ${cfg.unit}`
+          : `${formatCompactCount(used)} ${cfg.unit}`;
 
     const limitFormatted =
       cfg.format === "count" ? `${formatCompactCount(cfg.limit)} ${cfg.unit}` : `${cfg.limit} ${cfg.unit}`;
@@ -572,17 +571,17 @@ async function collectVercelResources(): Promise<VercelResourceSummary> {
     collectVercelBlobStats(),
     token
       ? collectVercelApiStats(token, teamId, projectId).catch((err: unknown) => ({
-          apiConnected: false,
-          apiError: err instanceof Error ? err.message : "Vercel API error",
-          metrics: [] as ResourceMetricItem[],
-          recentDeployments: [] as VercelDeploymentInfo[],
-        }))
+        apiConnected: false,
+        apiError: err instanceof Error ? err.message : "Vercel API error",
+        metrics: [] as ResourceMetricItem[],
+        recentDeployments: [] as VercelDeploymentInfo[],
+      }))
       : Promise.resolve({
-          apiConnected: false,
-          apiError: undefined,
-          metrics: [] as ResourceMetricItem[],
-          recentDeployments: [] as VercelDeploymentInfo[],
-        }),
+        apiConnected: false,
+        apiError: undefined,
+        metrics: [] as ResourceMetricItem[],
+        recentDeployments: [] as VercelDeploymentInfo[],
+      }),
   ]);
 
   const blobMetric: ResourceMetricItem = {

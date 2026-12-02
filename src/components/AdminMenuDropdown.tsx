@@ -131,9 +131,8 @@ export default function AdminMenuDropdown() {
         <svg
           xmlns="http://www.w3.org/2000/svg"
           aria-hidden="true"
-          className={`hidden sm:block h-3.5 w-3.5 md:h-4 md:w-4 text-gray-400 group-hover:text-emerald-300 transition-transform duration-200 shrink-0 ${
-            isOpen ? "rotate-180" : ""
-          }`}
+          className={`hidden sm:block h-3.5 w-3.5 md:h-4 md:w-4 text-gray-400 group-hover:text-emerald-300 transition-transform duration-200 shrink-0 ${isOpen ? "rotate-180" : ""
+            }`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -194,23 +193,21 @@ export default function AdminMenuDropdown() {
                   key={item.href}
                   href={item.href}
                   onClick={() => setIsOpen(false)}
-                  className={`group flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs transition-all border ${
-                    isActive
+                  className={`group flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs transition-all border ${isActive
                       ? isEmerald
                         ? "bg-emerald-950/80 border-emerald-400/70 text-emerald-200 shadow-md"
                         : "bg-amber-950/75 border-amber-400/70 text-amber-200 shadow-md"
                       : isEmerald
-                      ? "bg-emerald-950/35 hover:bg-emerald-950/65 border-emerald-500/35 hover:border-emerald-400/60 text-white"
-                      : "bg-amber-950/25 hover:bg-amber-950/55 border-amber-500/35 hover:border-amber-400/60 text-white"
-                  }`}
+                        ? "bg-emerald-950/35 hover:bg-emerald-950/65 border-emerald-500/35 hover:border-emerald-400/60 text-white"
+                        : "bg-amber-950/25 hover:bg-amber-950/55 border-amber-500/35 hover:border-amber-400/60 text-white"
+                    }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className={`text-base shrink-0 w-8 h-8 rounded-lg flex items-center justify-center border ${
-                        isEmerald
+                      className={`text-base shrink-0 w-8 h-8 rounded-lg flex items-center justify-center border ${isEmerald
                           ? "bg-emerald-500/15 border-emerald-500/35"
                           : "bg-amber-500/15 border-amber-500/35"
-                      }`}
+                        }`}
                     >
                       {item.icon}
                     </span>
@@ -225,11 +222,10 @@ export default function AdminMenuDropdown() {
                   </div>
 
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 border ${
-                      isEmerald
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 border ${isEmerald
                         ? "bg-emerald-900/70 text-emerald-200 border-emerald-500/40"
                         : "bg-amber-900/70 text-amber-200 border-amber-500/40"
-                    }`}
+                      }`}
                   >
                     {item.stepBadge}
                   </span>
@@ -253,11 +249,10 @@ export default function AdminMenuDropdown() {
                   key={item.href}
                   href={item.href}
                   onClick={() => setIsOpen(false)}
-                  className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
-                    isActive
+                  className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs transition-colors ${isActive
                       ? "bg-gray-800/90 text-emerald-300 font-bold"
                       : "text-gray-300 hover:text-white hover:bg-gray-900"
-                  }`}
+                    }`}
                 >
                   <span className="text-sm w-5 text-center shrink-0" aria-hidden="true">
                     {item.icon}

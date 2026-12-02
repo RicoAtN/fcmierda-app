@@ -524,8 +524,8 @@ export default function ClientMatchResults({
       comp === "all"
         ? resultsList
         : resultsList.filter(
-            (r) => (r.competition || "").trim().toLowerCase() === comp.trim().toLowerCase()
-          );
+          (r) => (r.competition || "").trim().toLowerCase() === comp.trim().toLowerCase()
+        );
     if (nextList.length > 0 && (!selectedId || !nextList.some((r) => r.id === selectedId))) {
       setSelectedId(nextList[0].id);
     }
@@ -667,8 +667,8 @@ export default function ClientMatchResults({
                           key={result.id}
                           onClick={() => handleSelectAndScroll(result.id)}
                           className={`cursor-pointer transition-colors ${isSelected
-                              ? "bg-emerald-950/50 border-l-4 border-l-emerald-400 font-bold"
-                              : "hover:bg-gray-800/50"
+                            ? "bg-emerald-950/50 border-l-4 border-l-emerald-400 font-bold"
+                            : "hover:bg-gray-800/50"
                             }`}
                           style={{ height: ROW_HEIGHT_PX }}
                         >

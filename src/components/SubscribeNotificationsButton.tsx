@@ -42,7 +42,7 @@ export default function SubscribeNotificationsButton({
     setIsIOS(/iphone|ipad|ipod/.test(ua));
     setIsStandalone(
       window.matchMedia("(display-mode: standalone)").matches ||
-        (window.navigator as any).standalone === true
+      (window.navigator as any).standalone === true
     );
 
     // Initial check from localStorage for fast render
@@ -235,11 +235,10 @@ export default function SubscribeNotificationsButton({
             </p>
 
             {testResult && (
-              <div className={`p-3 rounded-xl mb-4 text-xs font-medium ${
-                testResult.startsWith("✓")
+              <div className={`p-3 rounded-xl mb-4 text-xs font-medium ${testResult.startsWith("✓")
                   ? "bg-emerald-950/80 border border-emerald-500/40 text-emerald-300"
                   : "bg-red-950/80 border border-red-500/40 text-red-200"
-              }`}>
+                }`}>
                 {testResult}
               </div>
             )}

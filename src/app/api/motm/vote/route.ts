@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 import {
   buildEligibleLists,
+  cleanDisplayName,
   finalizeExpiredMotmVotesIfNeeded,
   finalizeMatchMotmVoting,
   getMatchMotmStatus,
@@ -18,8 +19,8 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const matchId = Number(body?.matchId);
     const pin = String(body?.pin || "").trim();
-    const voterNameInput = String(body?.voterName || "").trim();
-    const candidateNameInput = String(body?.candidateName || "").trim();
+    const voterNameInput = cleanDisplayName(String(body?.voterName || ""));
+    const candidateNameInput = cleanDisplayName(String(body?.candidateName || ""));
 
     if (!Number.isInteger(matchId) || matchId <= 0) {
       return NextResponse.json({ error: "Invalid match." }, { status: 400 });
@@ -35,6 +36,13 @@ export async function POST(req: NextRequest) {
     if (!voterNameInput || !candidateNameInput) {
       return NextResponse.json(
         { error: "Please select who you are and who you are voting for." },
+        { status: 400 }
+      );
+    }
+
+    if (voterNameInput.length > 60) {
+      return NextResponse.json(
+        { error: "Voter name is too long (max 60 characters)." },
         { status: 400 }
       );
     }
@@ -118,17 +126,6 @@ export async function POST(req: NextRequest) {
     const voterKey = normalizePersonKey(voterNameInput);
     const candidateKey = normalizePersonKey(candidateNameInput);
 
-    const voterEntry = voters.find((v) => v.key === voterKey);
-    if (!voterEntry) {
-      return NextResponse.json(
-        {
-          error:
-            "Only players, coaches, and supporters who attended this match are eligible to vote.",
-        },
-        { status: 403 }
-      );
-    }
-
     const canonicalCandidate = eligibleCandidates.find(
       (c) => normalizePersonKey(c) === candidateKey
     );
@@ -146,17 +143,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (voterEntry.hasVoted) {
+    const voterEntry = voters.find((v) => v.key === voterKey);
+    if (!voterEntry) {
       return NextResponse.json(
         {
-          error: `${voterEntry.name} has already voted for this match.`,
-          alreadyVoted: true,
+          error:
+            "Only players, coaches, and supporters who attended this match are eligible to vote.",
         },
-        { status: 409 }
+        { status: 403 }
       );
     }
 
-    const inserted = (await sql`
+    const isUpdate = voterEntry.hasVoted;
+
+    // UPSERT: allow voters to freely update/change their vote while voting is open
+    // (also makes it effortless to override if a teammate jokingly voted under someone else's name)
+    await sql`
       INSERT INTO motm_votes (
         match_id,
         voter_name,
@@ -173,19 +175,13 @@ export async function POST(req: NextRequest) {
         ${canonicalCandidate},
         ${voterEntry.weight}
       )
-      ON CONFLICT (match_id, voter_key) DO NOTHING
-      RETURNING id
-    `) as { id: number }[];
-
-    if (inserted.length === 0) {
-      return NextResponse.json(
-        {
-          error: `${voterEntry.name} has already voted for this match.`,
-          alreadyVoted: true,
-        },
-        { status: 409 }
-      );
-    }
+      ON CONFLICT (match_id, voter_key) DO UPDATE SET
+        voter_name = EXCLUDED.voter_name,
+        voter_role = EXCLUDED.voter_role,
+        voted_for = EXCLUDED.voted_for,
+        weight = EXCLUDED.weight,
+        created_at = NOW()
+    `;
 
     // Check if every eligible voter who CAN vote has now voted
     const maxPossibleVoters =
@@ -227,6 +223,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      isUpdate,
       autoFinalized,
       winner: announcedWinner || updatedStatus?.winner || "",
       voterRole: voterEntry.role,

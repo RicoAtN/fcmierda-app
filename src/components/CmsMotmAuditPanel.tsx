@@ -34,9 +34,11 @@ function formatTimeShort(iso: string | null | undefined): string {
 
 export default function CmsMotmAuditPanel({
   matchId,
+  refreshKey,
   onMatchUpdated,
 }: {
   matchId: number;
+  refreshKey?: string;
   onMatchUpdated?: () => void;
 }) {
   const [data, setData] = useState<MotmMatchStatus | null>(null);
@@ -71,7 +73,7 @@ export default function CmsMotmAuditPanel({
   useEffect(() => {
     setFeedback("");
     fetchStatus(false);
-  }, [fetchStatus]);
+  }, [fetchStatus, refreshKey]);
 
   // Free-tier friendly: NO background interval polling!
   // Only auto-refresh when admin returns to this tab (throttled to >= 30s) while voting is open.
@@ -245,18 +247,17 @@ export default function CmsMotmAuditPanel({
                 entry.rank === 1
                   ? "🥇"
                   : entry.rank === 2
-                  ? "🥈"
-                  : entry.rank === 3
-                  ? "🥉"
-                  : `#${entry.rank}`;
+                    ? "🥈"
+                    : entry.rank === 3
+                      ? "🥉"
+                      : `#${entry.rank}`;
               return (
                 <div
                   key={entry.name}
-                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs ${
-                    entry.rank === 1
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs ${entry.rank === 1
                       ? "bg-amber-950/35 border-amber-500/45 text-white"
                       : "bg-black/45 border-gray-800 text-gray-200"
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="font-bold shrink-0">{medal}</span>
@@ -300,11 +301,10 @@ export default function CmsMotmAuditPanel({
                   <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                     <span className="font-semibold text-white">{v.voterName}</span>
                     <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
-                        isSupporter
+                      className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${isSupporter
                           ? "bg-cyan-950/80 border border-cyan-500/40 text-cyan-300"
                           : "bg-gray-800 text-gray-300"
-                      }`}
+                        }`}
                     >
                       {isSupporter ? "1.5x Coach/Supp" : "1x Player"}
                     </span>

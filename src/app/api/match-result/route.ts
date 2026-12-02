@@ -147,24 +147,38 @@ export async function POST(req: NextRequest) {
 
     // Automatically reset the upcoming fixture to TBD (opponent, date & kickoff unknown) after posting a new result
     const shouldResetNextGame = body.resetNextGameToTbd !== false;
+    let nextGameReset = false;
+    let preservedLongTermCount = 0;
+    let resetPlayerCount = 0;
+
     if (shouldResetNextGame) {
       try {
-        const ltRows = (await sql`
-          SELECT player_name, long_term_status
+        // Fetch all main squad players + anyone with an active long-term status
+        const squadRows = (await sql`
+          SELECT player_name, long_term_status, main_player
           FROM player_statistics
-          WHERE long_term_status IS NOT NULL AND TRIM(long_term_status) != '';
-        `.catch(() => [])) as { player_name: string; long_term_status: string }[];
+          WHERE player_name IS NOT NULL
+            AND (
+              main_player IS TRUE
+              OR (long_term_status IS NOT NULL AND TRIM(long_term_status) != '')
+            );
+        `) as { player_name: string; long_term_status: string | null; main_player: boolean | null }[];
 
         const resetAttendance: Record<string, string> = {};
-        for (const r of ltRows) {
+        for (const r of squadRows) {
           const cleanName = String(r.player_name || "").replace(/^\s*#?\d+\.?\s*/, "").trim();
+          if (!cleanName) continue;
           const ltVal = toLongTermAttendanceValue(r.long_term_status);
-          if (cleanName && ltVal) {
+          if (ltVal) {
             resetAttendance[cleanName] = ltVal;
+            preservedLongTermCount++;
+          } else if (r.main_player) {
+            resetAttendance[cleanName] = "unknown";
+            resetPlayerCount++;
           }
         }
 
-        await sql`
+        const updatedNextGame = (await sql`
           WITH latest AS (
             SELECT id
             FROM next_game
@@ -179,10 +193,13 @@ export async function POST(req: NextRequest) {
             note = '',
             attendance = ${JSON.stringify(resetAttendance)}::jsonb,
             updated_at = NOW()
-          WHERE id IN (SELECT id FROM latest);
-        `;
+          WHERE id IN (SELECT id FROM latest)
+          RETURNING id;
+        `) as { id: number }[];
+
+        nextGameReset = updatedNextGame.length > 0;
       } catch (resetErr) {
-        console.warn("Notice: could not auto-reset next_game to TBD after match result:", resetErr);
+        console.error("Failed to auto-reset next_game to TBD after match result:", resetErr);
       }
     }
 
@@ -203,6 +220,8 @@ export async function POST(req: NextRequest) {
         motm_voting_enabled: motmVotingEnabled,
         motm_voting_ends_at: votingEndsAt,
         competition: body.competition,
+        next_game_reset_to_tbd: nextGameReset,
+        preserved_long_term_absences: preservedLongTermCount,
       },
       req,
     });
@@ -214,6 +233,8 @@ export async function POST(req: NextRequest) {
       revalidateTag("players", "max");
       revalidatePath("/results");
       revalidatePath("/fixtures");
+      revalidatePath("/cms/nextgamedetails");
+      revalidatePath("/cms/nextgameplayeravailability");
       revalidatePath("/team");
       revalidatePath("/statistics");
       revalidatePath("/");
@@ -226,6 +247,9 @@ export async function POST(req: NextRequest) {
       id: newId,
       motmVotingEnabled,
       motmVotingEndsAt: votingEndsAt,
+      nextGameReset,
+      resetPlayerCount,
+      preservedLongTermCount,
     });
   } catch (e) {
     console.error("POST /api/match-result error:", e);

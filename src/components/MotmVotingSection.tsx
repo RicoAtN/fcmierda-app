@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { robotoSlab } from "@/lib/fonts";
 import type { MotmMatchStatus } from "@/lib/motm-voting";
@@ -37,6 +37,12 @@ function normalizeKey(name: string): string {
     .replace(/^\s*#?\d+\.?\s*/, "")
     .trim()
     .toLowerCase();
+}
+
+function cleanDisplay(name: string): string {
+  return String(name || "")
+    .replace(/^\s*#?\d+\.?\s*/, "")
+    .trim();
 }
 
 function formatPts(n: number): string {
@@ -307,6 +313,52 @@ export default function MotmVotingSection({
     return () => stopWebOtp();
   }, [stopWebOtp]);
 
+  const votingOpen = status ? status.votingOpen : Boolean(initialVotingOpen);
+  const votingEndsAt = status ? status.votingEndsAt : initialVotingEndsAt;
+  const adminOverride = status ? status.adminOverride : Boolean(initialAdminOverride);
+  const winnerName = (status ? status.winner : initialWinner || "").trim();
+  const topThree = status?.topThree || [];
+
+  const fallbackTotalEligible = attendance.length + supportCoach.length;
+  const totalVotes = status ? status.totalVotes : 0;
+  const totalEligible = status ? status.totalEligible : fallbackTotalEligible;
+
+  const votersList = useMemo(() => {
+    if (status?.voters) return status.voters;
+    return [
+      ...attendance.map((n) => ({
+        name: cleanDisplay(n),
+        key: normalizeKey(n),
+        role: "player" as const,
+        weight: 1.0,
+        hasVoted: false,
+      })),
+      ...supportCoach.map((n) => ({
+        name: cleanDisplay(n),
+        key: normalizeKey(n),
+        role: "supporter_coach" as const,
+        weight: 1.5,
+        hasVoted: false,
+      })),
+    ];
+  }, [status?.voters, attendance, supportCoach]);
+
+  const playerVoters = useMemo(
+    () => votersList.filter((v) => v.role === "player"),
+    [votersList]
+  );
+
+  const supporterVoters = useMemo(
+    () => votersList.filter((v) => v.role === "supporter_coach"),
+    [votersList]
+  );
+
+  const candidatesList = status?.eligibleCandidates || attendance;
+  const activeVoterObj = votersList.find(
+    (v) => normalizeKey(v.name) === normalizeKey(selectedVoter)
+  );
+  const isUpdatingExistingVote = Boolean(activeVoterObj?.hasVoted);
+
   const openVotingModal = () => {
     setPinError("");
     setVoteError("");
@@ -315,6 +367,26 @@ export default function MotmVotingSection({
     if (!dialog) return;
     if (!dialog.open) {
       dialog.showModal();
+    }
+
+    // Refresh MOTM status when opening the modal if cache is older than 5s so any recent
+    // CMS additions to attending players or coaches/supporters appear immediately.
+    const cached = motmClientCache.get(matchId);
+    if (!cached || Date.now() - cached.fetchedAt > 5_000) {
+      const qs = new URLSearchParams({ matchId: String(matchId) });
+      if (savedPin) qs.set("pin", savedPin);
+      fetch(`/api/motm?${qs.toString()}`, { cache: "no-store" })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const freshData: MotmMatchStatus = await res.json();
+          motmClientCache.set(matchId, {
+            data: freshData,
+            fetchedAt: Date.now(),
+            pinChecked: savedPin,
+          });
+          setStatus(freshData);
+        })
+        .catch(() => {});
     }
 
     // Optional progressive enhancement: start WebOTP listener if PIN step is active
@@ -451,6 +523,12 @@ export default function MotmVotingSection({
         setVoteSuccessMsg(
           `🎉 Everyone has voted! ${json.winner} is your Man of the Match!`
         );
+      } else if (json.isUpdate) {
+        setVoteSuccessMsg(
+          `✓ Vote updated! ${selectedVoter}'s vote is now set to ${selectedCandidate} (${
+            json.weight === 1.5 ? "1.5x vote weight ⚡" : "1x"
+          }).`
+        );
       } else {
         setVoteSuccessMsg(
           `✓ Thanks ${selectedVoter}! Your vote (${
@@ -468,41 +546,6 @@ export default function MotmVotingSection({
       setVoteBusy(false);
     }
   };
-
-  const votingOpen = status ? status.votingOpen : Boolean(initialVotingOpen);
-  const votingEndsAt = status ? status.votingEndsAt : initialVotingEndsAt;
-  const adminOverride = status ? status.adminOverride : Boolean(initialAdminOverride);
-  const winnerName = (status ? status.winner : initialWinner || "").trim();
-  const topThree = status?.topThree || [];
-
-  const fallbackTotalEligible = attendance.length + supportCoach.length;
-  const totalVotes = status ? status.totalVotes : 0;
-  const totalEligible = status ? status.totalEligible : fallbackTotalEligible;
-
-  const votersList =
-    status?.voters ||
-    [
-      ...attendance.map((n) => ({
-        name: n,
-        key: normalizeKey(n),
-        role: "player" as const,
-        weight: 1.0,
-        hasVoted: false,
-      })),
-      ...supportCoach.map((n) => ({
-        name: n,
-        key: normalizeKey(n),
-        role: "supporter_coach" as const,
-        weight: 1.5,
-        hasVoted: false,
-      })),
-    ];
-
-  const candidatesList = status?.eligibleCandidates || attendance;
-  const activeVoterObj = votersList.find(
-    (v) => normalizeKey(v.name) === normalizeKey(selectedVoter)
-  );
-  const remainingUnvoted = votersList.filter((v) => !v.hasVoted);
 
   // Reusable "How MotM Voting Works" Info Panel
   const renderHowItWorksPanel = () =>
@@ -523,13 +566,19 @@ export default function MotmVotingSection({
           <li className="flex items-start gap-2">
             <span className="text-amber-400 shrink-0">👥</span>
             <span>
-              <strong className="text-white">Who can vote:</strong> Only players, coaches, and supporters who attended this match can vote for an attending player.
+              <strong className="text-white">Who can vote:</strong> Attending players, coaches, and supporters of this match can vote for any attending player.
+            </span>
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="text-amber-400 shrink-0">🔄</span>
+            <span>
+              <strong className="text-white">Change your vote anytime:</strong> Changed your mind (or a teammate jokingly voted under your name)? Simply tap your name again while voting is open to update your vote. You cannot vote for yourself.
             </span>
           </li>
           <li className="flex items-start gap-2">
             <span className="text-amber-400 shrink-0">🔑</span>
             <span>
-              <strong className="text-white">1 vote per person &amp; no self-voting:</strong> Enter the 4-digit team PIN once (your device remembers it for future matches) and vote for a teammate. Don&apos;t know the PIN? Contact{" "}
+              <strong className="text-white">4-digit Team PIN:</strong> Enter the PIN once and your device remembers it for future matches. Don&apos;t know the PIN? Contact{" "}
               <strong className="text-amber-200">Jordy, Alon, Victor, or Rico</strong>.
             </span>
           </li>
@@ -611,33 +660,32 @@ export default function MotmVotingSection({
             </progress>
           </div>
 
-          {/* Primary Vote Button & Device Status */}
+          {/* Primary Vote / Change Vote Button */}
           {deviceVoteRecord ? (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-950/80 border border-emerald-500/50 text-emerald-200 text-xs font-bold">
                 <span>✓</span>
                 <span>
-                  You voted as <strong>{deviceVoteRecord.voterName}</strong>! The winner will be announced once everyone has voted.
+                  Voted as <strong>{deviceVoteRecord.voterName}</strong> →{" "}
+                  <strong className="text-amber-300">{deviceVoteRecord.votedFor}</strong>
                 </span>
               </div>
-              {remainingUnvoted.length > 0 && (
-                <div>
-                  <button
-                    type="button"
-                    onClick={openVotingModal}
-                    className="text-[11px] text-amber-300/90 hover:text-amber-200 underline font-semibold cursor-pointer"
-                  >
-                    Another attendee voting on this device? Click here
-                  </button>
-                </div>
-              )}
+              <div>
+                <button
+                  type="button"
+                  onClick={openVotingModal}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-gray-800 hover:bg-gray-700 border border-amber-500/50 text-amber-200 hover:text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer"
+                >
+                  <span>🔄</span>
+                  <span>Change Vote / Vote Again</span>
+                </button>
+              </div>
             </div>
           ) : (
             <button
               type="button"
               onClick={openVotingModal}
-              disabled={remainingUnvoted.length === 0 && !loading}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-gray-950 font-black text-sm shadow-lg shadow-amber-500/20 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-gray-950 font-black text-sm shadow-lg shadow-amber-500/20 hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer"
             >
               <span>🗳️</span>
               <span>Vote MotM</span>
@@ -916,66 +964,117 @@ export default function MotmVotingSection({
             /* STEP 2: SELECT WHO YOU ARE & WHO YOU VOTE FOR */
             <form onSubmit={handleVoteSubmit} className="space-y-5">
               {/* Sub-step A: Who are you? */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
                   <label className="text-xs sm:text-sm font-bold text-white">
-                    1. Who are you? <span className="text-gray-400 font-normal">(Attendees)</span>
+                    1. Who are you?{" "}
+                    <span className="text-gray-400 font-normal">(Tap your name — can update anytime)</span>
                   </label>
-                  <span className="text-[10px] text-emerald-400 font-semibold">
+                  <span className="text-[10px] text-emerald-400 font-semibold shrink-0">
                     🔑 PIN verified
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {votersList.map((voter) => {
-                    const isSelected =
-                      normalizeKey(selectedVoter) === normalizeKey(voter.name);
-                    const isSupp = voter.role === "supporter_coach";
-                    return (
-                      <button
-                        key={voter.key}
-                        type="button"
-                        disabled={voter.hasVoted}
-                        onClick={() => {
-                          setSelectedVoter(voter.name);
-                          if (normalizeKey(selectedCandidate) === normalizeKey(voter.name)) {
-                            setSelectedCandidate("");
-                          }
-                          setVoteError("");
-                        }}
-                        className={`px-3 py-2 rounded-xl border text-left transition-all text-xs flex flex-col justify-between gap-1 ${
-                          voter.hasVoted
-                            ? "bg-gray-900/50 border-gray-800/70 text-gray-500 cursor-not-allowed opacity-65"
-                            : isSelected
-                            ? "bg-emerald-950/90 border-emerald-400 text-white shadow-md ring-1 ring-emerald-400/50 cursor-pointer"
-                            : "bg-black/60 hover:bg-gray-900 border-gray-800 hover:border-gray-600 text-gray-200 cursor-pointer"
-                        }`}
-                      >
-                        <span className="font-bold truncate w-full">{voter.name}</span>
-                        <span
-                          className={`text-[10px] font-semibold ${
-                            voter.hasVoted
-                              ? "text-emerald-500/80"
-                              : isSupp
-                              ? "text-cyan-300"
-                              : "text-gray-400"
+                {/* Group A1: Attending Players (1x) */}
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5 flex items-center gap-1.5">
+                    <span>⚽</span>
+                    <span>Attending Players (1x)</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {playerVoters.map((voter) => {
+                      const isSelected =
+                        normalizeKey(selectedVoter) === normalizeKey(voter.name);
+                      return (
+                        <button
+                          key={voter.key}
+                          type="button"
+                          onClick={() => {
+                            setSelectedVoter(voter.name);
+                            if (normalizeKey(selectedCandidate) === normalizeKey(voter.name)) {
+                              setSelectedCandidate("");
+                            }
+                            setVoteError("");
+                          }}
+                          className={`px-3 py-2 rounded-xl border text-left transition-all text-xs flex flex-col justify-between gap-1 cursor-pointer ${
+                            isSelected
+                              ? "bg-emerald-950/90 border-emerald-400 text-white shadow-md ring-1 ring-emerald-400/50"
+                              : voter.hasVoted
+                              ? "bg-emerald-950/25 hover:bg-emerald-950/45 border-emerald-500/35 hover:border-emerald-400/60 text-gray-100"
+                              : "bg-black/60 hover:bg-gray-900 border-gray-800 hover:border-gray-600 text-gray-200"
                           }`}
                         >
-                          {voter.hasVoted
-                            ? "✓ Already voted"
-                            : isSupp
-                            ? "⚡ Coach/Supp (1.5x)"
-                            : "Player (1x)"}
-                        </span>
-                      </button>
-                    );
-                  })}
+                          <span className="font-bold truncate w-full">{voter.name}</span>
+                          <span
+                            className={`text-[10px] font-semibold ${
+                              voter.hasVoted ? "text-emerald-400" : "text-gray-400"
+                            }`}
+                          >
+                            {voter.hasVoted ? "✓ Voted · tap to change" : "Player (1x)"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
+                {/* Group A2: Attending Supporters & Coaches (1.5x) — ONLY those recorded for this match */}
+                {supporterVoters.length > 0 ? (
+                  <div className="p-3 rounded-xl bg-cyan-950/20 border border-cyan-500/30 space-y-2.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                      <span>📣</span>
+                      <span>Attending Supporters &amp; Coaches (⚡ 1.5x Vote Weight)</span>
+                    </span>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {supporterVoters.map((voter) => {
+                        const isSelected =
+                          normalizeKey(selectedVoter) === normalizeKey(voter.name);
+                        return (
+                          <button
+                            key={voter.key}
+                            type="button"
+                            onClick={() => {
+                              setSelectedVoter(voter.name);
+                              if (normalizeKey(selectedCandidate) === normalizeKey(voter.name)) {
+                                setSelectedCandidate("");
+                              }
+                              setVoteError("");
+                            }}
+                            className={`px-3 py-2 rounded-xl border text-left transition-all text-xs flex flex-col justify-between gap-1 cursor-pointer ${
+                              isSelected
+                                ? "bg-cyan-900/80 border-cyan-300 text-white shadow-md ring-1 ring-cyan-300/60"
+                                : voter.hasVoted
+                                ? "bg-cyan-950/50 hover:bg-cyan-900/50 border-cyan-400/45 text-cyan-100"
+                                : "bg-black/60 hover:bg-cyan-950/50 border-cyan-500/35 hover:border-cyan-400 text-cyan-100"
+                            }`}
+                          >
+                            <span className="font-bold truncate w-full">{voter.name}</span>
+                            <span className="text-[10px] font-semibold text-cyan-300">
+                              {voter.hasVoted ? "✓ Voted · 1.5x · change" : "⚡ Coach/Supp (1.5x)"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-gray-400 px-1 leading-snug">
+                    📣 No attending coaches or supporters listed for this match. Team admins can add them via <strong className="text-gray-300">Edit Match</strong>.
+                  </p>
+                )}
+
+                {/* Contextual Selected Voter Banners */}
                 {activeVoterObj?.role === "supporter_coach" && (
-                  <div className="mt-2.5 p-2.5 rounded-xl bg-cyan-950/50 border border-cyan-500/40 text-cyan-200 text-xs font-medium">
-                    ⚡ Awesome having you on the sideline! Your vote counts for{" "}
+                  <div className="p-2.5 rounded-xl bg-cyan-950/50 border border-cyan-500/40 text-cyan-200 text-xs font-medium">
+                    ⚡ Voting as supporter/coach <strong className="text-white">{activeVoterObj.name}</strong>: your vote counts for{" "}
                     <strong className="text-white">1.5 points</strong> and can decide a tie!
+                  </div>
+                )}
+
+                {selectedVoter && isUpdatingExistingVote && (
+                  <div className="p-2.5 rounded-xl bg-amber-950/45 border border-amber-500/40 text-amber-200 text-xs font-medium">
+                    🔄 <strong className="text-white">{selectedVoter}</strong> already has a vote recorded. Submitting below will replace that previous vote.
                   </div>
                 )}
               </div>
@@ -1074,9 +1173,11 @@ export default function MotmVotingSection({
                   className="px-6 py-2.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-50 text-gray-950 font-black text-xs sm:text-sm shadow-md transition-all cursor-pointer"
                 >
                   {voteBusy
-                    ? "Submitting vote..."
+                    ? "Saving vote..."
                     : selectedCandidate
-                    ? `⭐ Vote for ${selectedCandidate}`
+                    ? isUpdatingExistingVote
+                      ? `🔄 Update Vote for ${selectedCandidate}`
+                      : `⭐ Vote for ${selectedCandidate}`
                     : "Select a player to vote"}
                 </button>
               </div>

@@ -621,9 +621,8 @@ export async function finalizeMatchMotmVoting(
     try {
       await dispatchPushBroadcast({
         title: `⭐ Man of the Match: ${finalMotm}!`,
-        body: `${reasonPrefix} ${finalMotm} wins Man of the Match vs ${
-          match.opponent || "our opponent"
-        } with ${ptsText} pts${tieSuffix}. Check out the Top 3!`,
+        body: `${reasonPrefix} ${finalMotm} wins Man of the Match vs ${match.opponent || "our opponent"
+          } with ${ptsText} pts${tieSuffix}. Check out the Top 3!`,
         url: `/results#match-${matchId}`,
         topic: `fcmierda-motm-${matchId}`,
         adminUsername: "System",
@@ -708,9 +707,9 @@ export async function getMatchMotmStatus(
   const isVotingOpen = Boolean(match.motm_voting_open);
   const needsPinLookup = Boolean(
     options?.isAdmin ||
-      (options?.candidatePin !== undefined &&
-        options?.candidatePin !== null &&
-        options.candidatePin !== "")
+    (options?.candidatePin !== undefined &&
+      options?.candidatePin !== null &&
+      options.candidatePin !== "")
   );
 
   // Fetch votes (always needed) + settings only when verifying PIN or admin

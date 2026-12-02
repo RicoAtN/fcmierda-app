@@ -231,27 +231,24 @@ export default function ClientCloudResources({
 
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono font-bold ${
-                neon.dbOnline
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono font-bold ${neon.dbOnline
                   ? "bg-emerald-950/70 border-emerald-500/40 text-emerald-300"
                   : "bg-rose-950/70 border-rose-500/40 text-rose-300"
-              }`}
+                }`}
             >
               <span
-                className={`w-2 h-2 rounded-full ${
-                  neon.dbOnline ? "bg-emerald-400 animate-pulse" : "bg-rose-400"
-                }`}
+                className={`w-2 h-2 rounded-full ${neon.dbOnline ? "bg-emerald-400 animate-pulse" : "bg-rose-400"
+                  }`}
               />
               {neon.dbOnline
                 ? `Online (${neon.dbLatencyMs ?? "-"} ms)`
                 : "Offline / Blocked"}
             </span>
             <span
-              className={`px-2.5 py-1 rounded-lg border text-xs font-mono font-semibold ${
-                neon.circuitState === "CLOSED"
+              className={`px-2.5 py-1 rounded-lg border text-xs font-mono font-semibold ${neon.circuitState === "CLOSED"
                   ? "bg-gray-900 border-gray-700 text-gray-300"
                   : "bg-amber-950/70 border-amber-500/40 text-amber-300"
-              }`}
+                }`}
             >
               Circuit: {neon.circuitState}
             </span>
@@ -343,11 +340,10 @@ export default function ClientCloudResources({
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          ep.maxCu <= 0.25
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${ep.maxCu <= 0.25
                             ? "bg-emerald-950/80 border border-emerald-500/40 text-emerald-300"
                             : "bg-amber-950/80 border border-amber-500/40 text-amber-300"
-                        }`}
+                          }`}
                       >
                         {ep.maxCu <= 0.25 ? "0.25 CU Lock" : `${ep.maxCu} CU Max`}
                       </span>
@@ -435,11 +431,10 @@ export default function ClientCloudResources({
 
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`px-2.5 py-1 rounded-lg border text-xs font-mono font-semibold ${
-                vercel.blobConnected
+              className={`px-2.5 py-1 rounded-lg border text-xs font-mono font-semibold ${vercel.blobConnected
                   ? "bg-emerald-950/70 border-emerald-500/40 text-emerald-300"
                   : "bg-gray-900 border-gray-700 text-gray-400"
-              }`}
+                }`}
             >
               Blob: {vercel.blobConnected ? `${vercel.blobFileCount} files` : "Not connected"}
             </span>
@@ -515,13 +510,12 @@ export default function ClientCloudResources({
                   >
                     <div className="min-w-0 flex items-center gap-2.5">
                       <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          isReady
+                        className={`w-2 h-2 rounded-full shrink-0 ${isReady
                             ? "bg-emerald-400"
                             : isErr
-                            ? "bg-rose-400"
-                            : "bg-amber-400 animate-pulse"
-                        }`}
+                              ? "bg-rose-400"
+                              : "bg-amber-400 animate-pulse"
+                          }`}
                       />
                       <div className="min-w-0">
                         <div className="text-gray-200 font-semibold truncate max-w-md">
@@ -536,13 +530,12 @@ export default function ClientCloudResources({
 
                     <div className="flex items-center gap-2 shrink-0">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          isReady
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${isReady
                             ? "bg-emerald-950/80 border border-emerald-500/40 text-emerald-300"
                             : isErr
-                            ? "bg-rose-950/80 border border-rose-500/40 text-rose-300"
-                            : "bg-amber-950/80 border border-amber-500/40 text-amber-300"
-                        }`}
+                              ? "bg-rose-950/80 border border-rose-500/40 text-rose-300"
+                              : "bg-amber-950/80 border border-amber-500/40 text-amber-300"
+                          }`}
                       >
                         {dep.state}
                       </span>

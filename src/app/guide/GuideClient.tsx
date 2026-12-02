@@ -202,8 +202,8 @@ const ROLE_CONFIGS: Record<GuideRole, RoleConfig> = {
         summary:
           "Right after a captain submits the match result, you receive a push alert and can vote for your Man of the Match directly on Results.",
         bullets: [
-          "Tap 'Vote MotM' on /results, enter the 4-digit team PIN once (remembered automatically on your phone), pick your name, and vote for a teammate (no self-voting).",
-          "Player votes count 1x; attending coach/supporter votes count 1.5x. If tied on points, the player with the fewest prior MOTM awards wins!",
+          "Tap 'Vote MotM' on /results, enter the 4-digit team PIN once (remembered automatically on your phone), pick your name, and vote for a teammate (no self-voting). Changed your mind? Simply tap your name again while voting is open to update your vote.",
+          "Player votes count 1x; attending coach/supporter votes count 1.5x (selectable directly under Supporters & Coaches). If tied on points, the player with the fewest prior MOTM awards wins!",
           "The winner and Top 3 are announced automatically via push alert once everyone has voted, or at the deadline (default: next day at 12:00 PM).",
         ],
         href: "/results",
@@ -313,7 +313,7 @@ const ROLE_CONFIGS: Record<GuideRole, RoleConfig> = {
 const QUICK_FAQS = [
   {
     q: "How does FC Mierda Man of the Match voting work?",
-    a: "Once a team admin (Jordy, Alon, Victor, or Rico) submits the match result, attending players (1x vote weight) and attending coaches/supporters (1.5x vote weight) can vote once on the Results page (no self-voting). If two players tie on points, the player with the fewest prior Man of the Match awards wins. The winner and Top 3 are announced automatically as soon as everyone has voted or when the deadline passes (default: next day at 12:00 PM).",
+    a: "Once a team admin (Jordy, Alon, Victor, or Rico) submits the match result, attending players (1x vote weight) and attending coaches/supporters (1.5x vote weight) can vote on the Results page (no self-voting). You can change or override your vote anytime while voting is open by tapping your name again. If two players tie on points, the player with the fewest prior Man of the Match awards wins. The winner and Top 3 are announced automatically as soon as everyone has voted or when the deadline passes (default: next day at 12:00 PM).",
   },
   {
     q: "I don't know the 4-digit PIN code to vote — who should I ask?",
@@ -417,11 +417,10 @@ export default function GuideClient() {
                 tabIndex={isSelected ? 0 : -1}
                 onClick={() => selectRole(roleId)}
                 onKeyDown={(e) => handleTabKeyDown(e, roleId)}
-                className={`analytics-tab flex-none flex items-center gap-2 px-3.5 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
-                  isSelected
+                className={`analytics-tab flex-none flex items-center gap-2 px-3.5 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${isSelected
                     ? `${cfg.accentBg} text-white shadow-lg`
                     : "text-gray-400 hover:text-white hover:bg-gray-900/70"
-                }`}
+                  }`}
               >
                 <span className="text-base" aria-hidden="true">
                   {cfg.icon}
@@ -469,12 +468,11 @@ export default function GuideClient() {
           {activeConfig.steps.map((step, idx) => (
             <article
               key={step.title}
-              className={`rounded-2xl p-5 bg-gray-950/80 border border-gray-800 ${activeConfig.hoverBorder} shadow-lg flex flex-col justify-between gap-4 transition-colors ${
-                idx === activeConfig.steps.length - 1 &&
-                activeConfig.steps.length % 2 === 1
+              className={`rounded-2xl p-5 bg-gray-950/80 border border-gray-800 ${activeConfig.hoverBorder} shadow-lg flex flex-col justify-between gap-4 transition-colors ${idx === activeConfig.steps.length - 1 &&
+                  activeConfig.steps.length % 2 === 1
                   ? "md:col-span-2"
                   : ""
-              }`}
+                }`}
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">

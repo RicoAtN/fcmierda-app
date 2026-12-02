@@ -202,10 +202,10 @@ export default function ClientAnalyticsSections({
     timeFilter === "today"
       ? trafficData.today
       : timeFilter === "7d"
-      ? trafficData.sevenDays
-      : timeFilter === "30d"
-      ? trafficData.thirtyDays
-      : trafficData.allTime;
+        ? trafficData.sevenDays
+        : timeFilter === "30d"
+          ? trafficData.thirtyDays
+          : trafficData.allTime;
 
   // Calculate max views for daily timeline scale
   const maxTimelineViews = Math.max(
@@ -233,11 +233,10 @@ export default function ClientAnalyticsSections({
             tabIndex={activeTab === "traffic" ? 0 : -1}
             onClick={() => selectTab("traffic")}
             onKeyDown={(e) => handleTabKeyDown(e, "traffic")}
-            className={`analytics-tab flex-none flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${
-              activeTab === "traffic"
+            className={`analytics-tab flex-none flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${activeTab === "traffic"
                 ? "bg-emerald-600 text-white shadow-lg shadow-emerald-950/60"
                 : "text-gray-400 hover:text-white hover:bg-gray-900/60"
-            }`}
+              }`}
           >
             <span className="text-sm">📈</span>
             <span>Website Visitors</span>
@@ -259,11 +258,10 @@ export default function ClientAnalyticsSections({
             tabIndex={activeTab === "notifications" ? 0 : -1}
             onClick={() => selectTab("notifications")}
             onKeyDown={(e) => handleTabKeyDown(e, "notifications")}
-            className={`analytics-tab flex-none flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${
-              activeTab === "notifications"
+            className={`analytics-tab flex-none flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${activeTab === "notifications"
                 ? "bg-amber-600 text-white shadow-lg shadow-amber-950/60"
                 : "text-gray-400 hover:text-white hover:bg-gray-900/60"
-            }`}
+              }`}
           >
             <span className="text-sm">🔔</span>
             <span>Notifications &amp; Subscribers</span>
@@ -283,11 +281,10 @@ export default function ClientAnalyticsSections({
             tabIndex={activeTab === "logs" ? 0 : -1}
             onClick={() => selectTab("logs")}
             onKeyDown={(e) => handleTabKeyDown(e, "logs")}
-            className={`analytics-tab flex-none flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${
-              activeTab === "logs"
+            className={`analytics-tab flex-none flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${activeTab === "logs"
                 ? "bg-purple-600 text-white shadow-lg shadow-purple-950/60"
                 : "text-gray-400 hover:text-white hover:bg-gray-900/60"
-            }`}
+              }`}
           >
             <span className="text-sm">📜</span>
             <span>CMS Logs &amp; Admins</span>
@@ -307,11 +304,10 @@ export default function ClientAnalyticsSections({
             tabIndex={activeTab === "resources" ? 0 : -1}
             onClick={() => selectTab("resources")}
             onKeyDown={(e) => handleTabKeyDown(e, "resources")}
-            className={`analytics-tab flex-none flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${
-              activeTab === "resources"
+            className={`analytics-tab flex-none flex items-center gap-1.5 px-3 lg:px-3.5 py-2 rounded-xl font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${activeTab === "resources"
                 ? "bg-cyan-600 text-white shadow-lg shadow-cyan-950/60"
                 : "text-gray-400 hover:text-white hover:bg-gray-900/60"
-            }`}
+              }`}
           >
             <span className="text-sm">☁️</span>
             <span>Cloud &amp; Resources</span>
@@ -352,11 +348,10 @@ export default function ClientAnalyticsSections({
                   key={f.id}
                   type="button"
                   onClick={() => setTimeFilter(f.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    timeFilter === f.id
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${timeFilter === f.id
                       ? "bg-emerald-600 text-white shadow-sm"
                       : "text-gray-400 hover:text-white hover:bg-gray-800"
-                  }`}
+                    }`}
                 >
                   {f.label}
                 </button>
@@ -509,13 +504,12 @@ export default function ClientAnalyticsSections({
                       {/* Bar */}
                       <div
                         style={{ height: `${day.views === 0 ? 4 : heightPercent}%` }}
-                        className={`w-full max-w-[28px] rounded-t-md transition-all duration-300 cursor-pointer ${
-                          day.views === 0
+                        className={`w-full max-w-[28px] rounded-t-md transition-all duration-300 cursor-pointer ${day.views === 0
                             ? "bg-gray-800/60"
                             : isToday
-                            ? "bg-gradient-to-t from-emerald-600 to-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.4)]"
-                            : "bg-emerald-600/80 hover:bg-emerald-500"
-                        }`}
+                              ? "bg-gradient-to-t from-emerald-600 to-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.4)]"
+                              : "bg-emerald-600/80 hover:bg-emerald-500"
+                          }`}
                       />
 
                       {/* Date Label */}

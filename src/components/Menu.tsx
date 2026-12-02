@@ -85,11 +85,10 @@ export default function Menu() {
               <Link
                 href={link.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`block font-bold text-[11px] sm:text-xs md:text-sm lg:text-base px-1.5 sm:px-2.5 md:px-3.5 py-1 sm:py-1.5 rounded-full transition-all duration-200 whitespace-nowrap ${
-                  isActive
+                className={`block font-bold text-[11px] sm:text-xs md:text-sm lg:text-base px-1.5 sm:px-2.5 md:px-3.5 py-1 sm:py-1.5 rounded-full transition-all duration-200 whitespace-nowrap ${isActive
                     ? "text-emerald-950 bg-emerald-500/25 shadow-inner font-extrabold ring-1 ring-emerald-700/40"
                     : "text-gray-900 hover:text-emerald-700 hover:bg-black/5"
-                }`}
+                  }`}
               >
                 {link.label}
               </Link>
@@ -108,11 +107,10 @@ export default function Menu() {
           className="relative flex flex-col items-center group -mt-1 focus-visible:outline-2 focus-visible:outline-emerald-400 rounded-full shrink-0"
         >
           <div
-            className={`flex items-center justify-center w-7 h-7 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-full backdrop-blur-xl border transition-all duration-200 group-hover:scale-105 ${
-              isGuideActive
+            className={`flex items-center justify-center w-7 h-7 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-full backdrop-blur-xl border transition-all duration-200 group-hover:scale-105 ${isGuideActive
                 ? "bg-emerald-600/90 border-emerald-300 text-white shadow-md shadow-emerald-950/60 ring-2 ring-emerald-400/50"
                 : "bg-gray-900/70 group-hover:bg-gray-800/90 border-white/25 group-hover:border-emerald-400/60 text-gray-100 group-hover:text-emerald-300 shadow-md"
-            }`}
+              }`}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -130,11 +128,10 @@ export default function Menu() {
             </svg>
           </div>
           <span
-            className={`absolute -bottom-3.5 sm:-bottom-4 text-[9px] sm:text-xs font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] transition-all whitespace-nowrap pointer-events-none ${
-              isGuideActive
+            className={`absolute -bottom-3.5 sm:-bottom-4 text-[9px] sm:text-xs font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] transition-all whitespace-nowrap pointer-events-none ${isGuideActive
                 ? "text-emerald-300 opacity-100"
                 : "text-white opacity-90 group-hover:text-emerald-400 group-hover:opacity-100"
-            }`}
+              }`}
           >
             Guide
           </span>

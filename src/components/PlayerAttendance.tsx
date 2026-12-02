@@ -532,6 +532,7 @@ export default function PlayerAttendance({ onGameDataLoaded }: PlayerAttendanceP
                 <option value="not sure" className="bg-gray-950 text-amber-300">🟠 Not sure</option>
                 <option value="absent" className="bg-gray-950 text-rose-300">🔴 Absent</option>
                 <option value="supporter" className="bg-gray-950 text-blue-300">🔵 Supporter</option>
+                <option value="coach" className="bg-gray-950 text-cyan-300">🧢 Coach</option>
               </select>
               {subs.length > 1 && (
                 <button
