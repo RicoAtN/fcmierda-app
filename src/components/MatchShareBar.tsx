@@ -91,8 +91,9 @@ export default function MatchShareBar({
   const scoreFc = goalsFCMierda ?? "-";
   const scoreOpp = goalsOpponent ?? "-";
   const outcome = getOutcomeText(gameResult);
-  const hash = votingOpen ? "#motm-vote" : "#match-details";
-  const shareUrl = `${origin}/results?matchId=${matchId}${hash}`;
+  const shareUrl = votingOpen
+    ? `${origin}/results?matchId=${matchId}&vote=1#motm-vote`
+    : `${origin}/results?matchId=${matchId}#match-details`;
 
   const shareTitle = votingOpen
     ? `⭐ Vote MotM: FC Mierda ${scoreFc} - ${scoreOpp} ${opponent}`

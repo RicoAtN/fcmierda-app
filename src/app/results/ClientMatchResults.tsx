@@ -411,7 +411,8 @@ export default function ClientMatchResults({
     const hash = (window.location.hash || "").toLowerCase();
     const params = new URLSearchParams(window.location.search);
     const queryId = params.get("matchId") || params.get("id");
-    const wantsVoteSection = hash === "#motm-vote" || hash === "#vote";
+    const wantsVoteSection =
+      hash === "#motm-vote" || hash === "#vote" || params.get("vote") === "1";
 
     const matchHash = hash.match(/#match-?(\d+)/i);
     let targetId: number | null = null;

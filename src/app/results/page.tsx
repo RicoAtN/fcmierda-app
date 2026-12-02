@@ -108,7 +108,7 @@ export async function generateMetadata({
       openGraph: {
         title,
         description,
-        url: `/results?matchId=${match.id}`,
+        url: `/results?matchId=${match.id}${votingOpen ? "&vote=1" : ""}`,
         siteName: "FC Mierda",
         type: "website",
         locale: "en_US",
